@@ -358,38 +358,290 @@ Values update when the selection changes. Each value carries its provenance tag 
   - Files: `Runtime/Geo/{GeoPoint,Ellipsoid,WebMercator,LocalTangentPlane}.cs`, `Runtime/Data/{DatasetMetadata,DemRaster,DemLoader}.cs`, `Tests/EditMode/Reference/GeoreferenceTests.cs` (G1–G4), `Tests/EditMode/GeoMathTests.cs`. Python pre-check on the dataset: argmax is 7.96 m from the summit; the G3 5×5 window is 980.5 m and flat.
 
 ### Phase 1 — MVP (LOOP)
-- [ ] **T1.1** Async DemLoader (file read off the main thread) and DatasetMetadata binding. Check: a test asserts the loaded dimensions equal the metadata.
-- [ ] **T1.2** GridSpacing and DerivativesJob (Burst) → cached slope/aspect arrays, plus R16F/RG16F textures uploaded once. Check: S1–S7.
-- [ ] **T1.3** TerrainChunkBuilder: 256-quad chunks, LOD strides 1/2/4/8 chosen by camera distance with hysteresis, local-frame vertices, exaggeration via a uniform only. Check: a test asserts chunk count and bounds match the raster extent; S7 still passes.
-- [ ] **T1.4** `TerraforgeTerrain.shader` (URP HLSL) with modes Solid, Wireframe (cell lines via `fwidth`, no geometry shader), Contours, Elevation, Slope and Aspect; legend gradient textures; sector grid overlay; selection outline. Check: compiles; screenshots come in T1.14.
-- [ ] **T1.5** SceneBuilder: menu `TERRAFORGE/Build Scene`, also runnable with `-executeMethod`. It generates `Scenes/Terraforge.unity` with the bootstrap, camera rig, light, UIDocument and PanelSettings. Check: batchmode `-executeMethod` exits 0; a test opens the scene and asserts the required components exist with no missing references.
-- [ ] **T1.6** CameraRig + `.inputactions` (§6 input map), smooth perspective/orthographic switch (ortho size matched to perspective view height at the focus distance), reset, focus, top view. Check: unit tests on the pure maths (pitch clamp, matched ortho size).
-- [ ] **T1.7** HeightfieldPicker per §3.6. Check: K1.
-- [ ] **T1.8** SectorGrid + SectorStats (cached), sector hover and select. Check: K2.
-- [ ] **T1.9** Contours per §3.3, covering both display and vector. Check: C1, C2.
-- [ ] **T1.10** ProfileSampler + ProfileMetrics, A/B markers, profile line draped on the terrain. Check: P1–P3.
-- [ ] **T1.11** UI Toolkit shell per §6: all panels, presenters bound to AppState, legends, scale bar, compass, coordinate readout, provenance tags, ControlRegistry. Check: U1.
-- [ ] **T1.12** Fonts and the USS theme per §5. Check: font files and their OFL.txt are present (or `[!]` with the fallback recorded); U1 still passes.
-- [ ] **T1.13** In-app attribution panel (opened from the top bar) mirroring ATTRIBUTION.md. Check: a test asserts the panel's text contains the GSI attribution string.
-- [ ] **T1.14** CaptureTool + `Tools/capture.sh`: batchmode **without** `-nographics` renders each render mode at 1920×1080 and 2560×1440 to `Docs/screenshots/<mode>_<w>x<h>.png`. Check: the files exist. If no GPU or display is available, mark `[!] UNVERIFIED — capture requires GPU`.
+- [x] **T1.1** Async DemLoader (file read off the main thread) and DatasetMetadata binding. Check: a test asserts the loaded dimensions equal the metadata.
+  - Evidence: `bash Tools/check.sh` → `PASS compile`, `PASS T1_1_LoadAsync_DimensionsMatchMetadata`, `PASS T1_1_LoadAsync_PreCancelled_IsCanceled`, G1–G4 still PASS, `PASS editmode n=10`, `PASS data`, exit 0. No leak warnings in `Logs/check/editmode.log`. Persistent NativeArray allocation on a thread-pool thread works on 6000.6.7f1.
+  - Files: `Runtime/Data/DemDataset.cs` (new; constructor validates width/height/length/origin/NoData count against metadata, throws `InvalidDataException`), `Runtime/Data/DemLoader.cs` (+`LoadAsync(string, CancellationToken)` via `Task.Run`; `Load` unchanged), `Tests/EditMode/DemLoaderAsyncTests.cs`.
+- [x] **T1.2** GridSpacing and DerivativesJob (Burst) → cached slope/aspect arrays, plus R16F/RG16F textures uploaded once. Check: S1–S7.
+  - Evidence: `bash Tools/check.sh` → `PASS compile`, `PASS S1_PlaneRisingEast30_Slope30_Aspect270`, `PASS S2_PlaneRisingNorth_Aspect180`, `PASS S3_PlaneRisingSouth_Aspect0`, `PASS S4_PlaneRisingWest_Aspect90`, `PASS S5_Flat_Slope0_AspectMinus1`, `PASS S6_AnisotropicSpacing_Slope30` ×3 (E, N, NE), `PASS S7_Exaggeration1xVs3x_AnalysisByteIdentical` (real dataset), `PASS NoData_PropagatesToWindowOnly`, `PASS Textures_UploadedOnce_HalfFormats`, G1–G4 still PASS, `PASS editmode n=21`, `PASS data`, exit 0. Mutation check: with the dzdy divisor changed to `Dx[r]`, check.sh printed `FAIL S6_AnisotropicSpacing_Slope30(0.0d,1.0d)` and exited non-zero. The file was then restored.
+  - Files: `Runtime/Analysis/{GridSpacing,DerivativesJob,TerrainAnalysis}.cs`, `Runtime/Rendering/ShaderIds.cs`, `Tests/EditMode/DerivativesTests.cs`.
+  - Texture choice: `SlopeTexture` is RHalf (slope °) and `GradientTexture` is RGHalf (∂h/∂x, ∂h/∂y). The shader derives hillshade normals and per-pixel aspect from the interpolated gradient, which avoids the 359°→0° seam that a filtered aspect texture would have. Aspect stays a CPU array for readouts. NaN = NoData. Texture row r = raster row r, so v grows southward.
+- [x] **T1.3** TerrainChunkBuilder: 256-quad chunks, LOD strides 1/2/4/8 chosen by camera distance with hysteresis, local-frame vertices, exaggeration via a uniform only. Check: a test asserts chunk count and bounds match the raster extent; S7 still passes.
+  - Evidence: `bash Tools/check.sh` → `PASS compile`, `PASS T1_3_ChunkCountAndBounds_MatchRasterExtent` (14×10 = 140 chunks, every quad covered once, union bounds = pixel-centre corners in the local frame ±0.01 m), `PASS ChunkMesh_AllLods_CountsIndicesAndUpwardWinding`, `PASS S7_TerrainExaggeration1xVs3x_AnalysisAndMeshUnchanged`, `PASS S7_Exaggeration1xVs3x_AnalysisByteIdentical`, 17 × `PASS` LodSelector contract tests (initial band, dead band, multi-level jumps, no flicker), `PASS editmode n=41`, `PASS data`, exit 0. No leak warnings.
+  - Files: `Runtime/Terrain/{TerrainChunkBuilder,TerrainRenderer,LodSelector}.cs`, `Tests/EditMode/TerrainChunkTests.cs`.
+  - Choices the plan leaves open: LOD thresholds of 3 / 7 / 15 km with a ±15% hysteresis band. Ortho cameras use the perspective-equivalent distance. A 60 m edge skirt on each chunk hides T-junction cracks between LODs. Meshes are built lazily per chunk and LOD, then cached and made GPU-only. Vertex format is float3 position (raw height) + float2 raster UV, with 32-bit indices (257² > 65535). Bounds are pre-scaled to the 5× maximum exaggeration, so changing exaggeration only touches `_TF_Exaggeration`.
+- [x] **T1.4** `TerraforgeTerrain.shader` (URP HLSL) with modes Solid, Wireframe (cell lines via `fwidth`, no geometry shader), Contours, Elevation, Slope and Aspect; legend gradient textures; sector grid overlay; selection outline. Check: compiles; screenshots come in T1.14.
+  - Evidence: `bash Tools/check.sh` → `PASS compile`, `PASS T1_4_TerrainShader_AllModeVariantsAndPassesCompile` (6 mode variants × 3 passes compiled synchronously via `ShaderUtil.CompilePass`, no error-level `ShaderMessage`, `ShaderHasError` false, `isSupported` true), `PASS SetMode_EnablesExactlyOneModeKeyword`, `PASS Contours_OnlyPlanIntervalsAccepted`, `PASS LegendTextures_SharedSrgbLuts`, `PASS SectorOrigin_IsBBoxCorner_HalfPixelOutsideMeshEdge`, `PASS editmode n=46`, `PASS data`, exit 0. No leak warnings.
+  - Negative check: an undeclared identifier injected into the **Aspect** branch only (not the default variant) gave `FAIL T1_4_…` with `TerraforgeTerrain.shader:179 undeclared identifier 'tf_undefined_symbol'` and exit 1. The file was restored and re-run clean (results above).
+  - Visual result: **UNVERIFIED** until T1.14 capture. No claims about appearance.
+  - Files: `Shaders/TerraforgeTerrain.shader` (passes ForwardLit / DepthOnly / DepthNormals; the renderer is Forward+ with the depth texture required, so every pass applies the same exaggerated vertex transform; one `UnityPerMaterial` CBUFFER; only the 6 mode keywords, no URP shadow/light multi_compiles), `Runtime/Rendering/{RenderMode,LegendData,LegendTextures,TerrainMaterialController}.cs`, `Runtime/Analysis/SectorLayout.cs`, `Tests/EditMode/TerrainShaderTests.cs`.
+  - Data scales: generated by matplotlib 3.11.2 in a scratch venv into `LegendData.cs` (not hand-typed):
+    - Elevation: cividis, 256 entries.
+    - Slope: 6 classes, "PuBu" sampled at 0.15 + 0.85·i/5.
+    - Aspect: 8 classes, cyclic "twilight" at i/8. Desaturated to 25% below 5°, graphite "FLAT" below 1°.
+    - The LUTs are shared sRGB textures, so the T1.11 legends will reuse the same instances.
+  - Other choices:
+    - Hillshade uses light dir (−0.5, 0.7071, 0.5) (az 315°, alt 45°) on the exaggerated gradient normal.
+    - Contours: minor 0.75 px and major 1.5 px; minor lines fade once they get closer than ~4 px.
+    - Wireframe lines are on the raster cell grid, coarsened in powers of 2 to stay ≥ ~4 px apart.
+    - The sector grid origin is the bbox NW corner (`SectorLayout.NorthWestLocal`), not the mesh edge.
+    - Selection outline is Industrial Yellow; hover outline and grid are Off White.
+    - NoData is tested by bit pattern.
+- [x] **T1.5** SceneBuilder: menu `TERRAFORGE/Build Scene`, also runnable with `-executeMethod`. It generates `Scenes/Terraforge.unity` with the bootstrap, camera rig, light, UIDocument and PanelSettings. Check: batchmode `-executeMethod` exits 0; a test opens the scene and asserts the required components exist with no missing references.
+  - Evidence: `Unity -batchmode -nographics -executeMethod Terraforge.Editor.SceneBuilder.BuildFromCommandLine` → `exit=0`, log `TERRAFORGE: scene written to Assets/Terraforge/Scenes/Terraforge.unity`. `bash Tools/check.sh` → `PASS compile`, `PASS T1_5_Scene_HasRequiredComponentsAndWiring`, `PASS T1_5_Scene_NoMissingScriptsOrReferences`, `PASS editmode n=48`, `PASS data`, exit 0. No leak warnings.
+  - Negative check: the UI reference was set to null in the scene YAML and TerrainRenderer's script GUID was replaced with a fake one. Both T1_5 tests failed (`expected exactly one TerrainRenderer`, `missing script on Terrain`, `missing reference TerraforgeApp/TerraforgeApp._terrain`, `unresolved guid deadbeef…`), and the run exited 1. The scene was then regenerated with the builder and re-checked clean (results above).
+  - Files: `Editor/SceneBuilder.cs`, `Runtime/App/{TerraforgeApp,AppState}.cs`, `Runtime/Interaction/CameraRig.cs` (stub; behaviour comes in T1.6), `UI/{Terraforge.uxml (placeholder root; T1.11 fills it), TerraforgeTheme.tss, PanelSettings.asset}`, `Shaders/TF_Terrain.mat`, `Scenes/Terraforge.unity` (generated), `Tests/EditMode/SceneBuilderTests.cs`. The test asmdef now also references `Terraforge.Editor`. `ProjectSettings/EditorBuildSettings.asset`: Terraforge.unity is the first enabled build scene, and SampleScene is kept but disabled.
+  - Choices:
+    - Scene: Sun, CameraRig (Camera tagged MainCamera, Carbon Black #111214 solid clear, FOV 45, clip 10–200000 m, start (0, 18000, −26000) looking at (0, 1500, 0)), Terrain, UI (UIDocument), TerraforgeApp.
+    - TerraforgeApp references a material **asset**, so the shader is included in builds. At runtime it clones the material, so the asset is never mutated.
+    - Load path: `LoadAsync` → `GridSpacing.FromRaster` → the derivatives job is polled with `Awaitable.NextFrameAsync` (nothing blocks the main thread) → `UploadTextures` → material setup (elevation range from the metadata min/max, sector grid NW origin, hidden) → `TerrainRenderer.Init`.
+    - PanelSettings: ScaleWithScreenSize, 1920×1080, match 0.5. The theme imports `unity-theme://default` (T1.12 adds the USS).
+    - Sun: forward (0.5, −0.7071, −0.5), i.e. az 315° / alt 45°, the same direction as the shader hillshade. Shadows off.
+    - Visual and runtime (Play mode) result: **UNVERIFIED**. Only the edit-time structure is tested.
+- [x] **T1.6** CameraRig + `.inputactions` (§6 input map), smooth perspective/orthographic switch (ortho size matched to perspective view height at the focus distance), reset, focus, top view. Check: unit tests on the pure maths (pitch clamp, matched ortho size).
+  - Evidence: `bash Tools/check.sh` → `PASS compile`, 47 T1.6 tests PASS: `T1_6_PitchClamp` ×8, `T1_6_MatchedOrthoSize_IsHalfHeightAtFocusDistance` ×3, `T1_6_MatchedOrtho_FocusPlaneProjectsIdentically_ForEveryBlend`, `T1_6_LodDistance_OfMatchedOrthoCamera_EqualsFocusDistance`, the §6 bindings ×13, orientation/pose ×7, and `ZoomAbout_*` ×14. Then `PASS editmode n=111`, `PASS data`, exit 0.
+  - Negative check: computing the matched size as `tan(fov)` instead of `tan(fov/2)` made 5 T1.6 tests fail and the run exit 1. The code was then restored.
+  - Files: `Runtime/Interaction/{CameraMath,CameraRig}.cs`, `Input/Terraforge.inputactions` (map `Viewport`; every §6 row has an explicit GUID), `Editor/SceneBuilder.cs` (assigns the actions asset and home focus), `Runtime/Terrain/TerrainRenderer.cs` (`LodDistance` now calls `CameraMath.DistanceForOrthoSize`), and `Tests/EditMode/CameraMathTests.cs`. The Editor and test asmdefs now reference `Unity.InputSystem`.
+  - Choices:
+    - **Projection switch.** O blends the perspective and orthographic matrices element by element over 0.35 s (ease-in-out cubic). Pressing O again mid-blend reverses from the current blend value.
+    - **Orthographic standoff.** A fully orthographic camera sits at least 50 km back. Its size is `d·tan(fov/2)`, so the image is unchanged, but terrain behind the focus is no longer near-clipped.
+    - **Smoothing.** Input only moves the target pose, and the camera follows with SmoothDamp (critically damped).
+    - **Pitch range.** 5°–90°.
+    - **Wheel.** One notch zooms by 0.85×, toward the point under the cursor; the input settings use `UniformAcrossAllPlatforms` (±1 per notch).
+    - **P and F11.** Both are handled in `TerraforgeApp`.
+  - Play-mode feel: **UNVERIFIED**.
+- [x] **T1.7** HeightfieldPicker per §3.6. Check: K1.
+  - Evidence: check.sh → `PASS K1_RayStraightDownOntoSummit_ElevationWithin1m` at 1×, 1.5× and 3×, plus `PASS K1_ObliqueRay_HitsTargetOnLakeYamanaka` (within 5 m), `PASS K1_RayMissingTerrain_ReturnsFalse` and `PASS RasterLocalMap_MatchesFrameAndRoundTrips`.
+  - Files:
+    - `Runtime/Interaction/HeightfieldPicker.cs`: slab clip, a march at 0.5 × cell size, then 8 bisection steps. Elevation is bilinear; slope and aspect come from the nearest cell of the cached arrays.
+    - `Runtime/Analysis/RasterLocalMap.cs`: separable raster↔local tables in double.
+    - `Runtime/App/AppState.cs`: selection, hover and profile state.
+    - `Runtime/App/TerraforgeApp.cs`: click to select, hover pick, and the rig's zoom-to-cursor uses this picker.
+    - `Tests/EditMode/PickingSectorTests.cs`.
+- [x] **T1.8** SectorGrid + SectorStats (cached), sector hover and select. Check: K2.
+  - Evidence: check.sh → `PASS K2_SummitSector_StableAcrossRuns_AndEqualsBruteForce` (summit sector SEC-0909; the brute force re-derives sector membership per cell through `frame.ToLocal`) and `PASS SectorGrid_IdFormatAndNorthWestOrigin`.
+  - Files: `Runtime/Analysis/{SectorGrid,SectorStats}.cs`. SectorStats is a single-pass Burst IJob, scheduled at load and awaited without blocking the main thread.
+  - Hover and select drive the shader's hover outline and selection outline rects.
+- [x] **T1.9** Contours per §3.3, covering both display and vector. Check: C1, C2.
+  - Evidence: check.sh → `PASS C1_Cone_EveryVertexAtRadius50`, `PASS C2_Cone_ExactlyOneClosedLoop_NoNaN`, `PASS Contours_Saddle_ResolvedByCentreAverage` and `PASS Contours_MajorLevels`.
+  - Files: `Runtime/Analysis/ContourExtractor.cs` (Burst IJob: marching squares, saddles resolved by the centre average, segments stitched by edge ID), `Shaders/TerraforgeLines.shader`, `Runtime/Rendering/LineLayer.cs`, `Tests/EditMode/ContourProfileTests.cs`.
+  - Display contours stay in the terrain shader. The vector contours drive:
+    - the selected-elevation contour (yellow line layer), re-extracted on selection by a background job;
+    - the anchors for major-contour labels, re-extracted when the interval changes.
+  - The terrain shader gained `_TF_Layer` (data-layer opacity, contour overlay opacity, grid opacity) for the T1.11 layer rows.
+- [x] **T1.10** ProfileSampler + ProfileMetrics, A/B markers, profile line draped on the terrain. Check: P1–P3.
+  - Evidence: check.sh → `PASS P1_KnownPlane_ExactMetrics_DistanceMatchesHaversine`, `PASS P2_ProfileAcross30DegPlane_MeanSlope30` and `PASS P3_SampleCount_EndpointsIncluded`.
+  - Files: `Runtime/Analysis/ProfileSampler.cs` (`ProfileSampler`, `Profile`, `ProfileMetrics`).
+  - App behaviour: Shift+click sets A, then B (a third click starts a new A). The profile is drawn as a draped yellow line with vertical A/B markers. Hovering the terrain within 16 px of the line sets `AppState.ProfileCursor`, which draws the cursor marker.
+- [x] **T1.11** UI Toolkit shell per §6: all panels, presenters bound to AppState, legends, scale bar, compass, coordinate readout, provenance tags, ControlRegistry. Check: U1.
+  - Evidence: check.sh → `PASS U1_EveryControlHasHandler_AndRequiredNamesExist`, `PASS U1_Enforce_HidesUnboundControl`, `PASS U1_SyncReflectsState`, `PASS editmode n=116`, `PASS data`, exit 0.
+  - Files:
+    - `UI/Terraforge.uxml`: top bar, left / right / bottom panels, viewport overlays and the attribution modal.
+    - `Runtime/UI/ControlRegistry.cs`: `Enforce()` hides any `tf-control` that has no handler.
+    - `Runtime/UI/UiControls.cs`: every control mutates AppState or a UI-local state.
+    - `Runtime/UI/TerraforgeUi.cs`: presenters, overlays, compass, scale bar, readout, contour labels, markers.
+    - `Runtime/UI/ProfileChart.cs`: Painter2D chart with km/m ticks and a two-way cursor.
+    - `Runtime/UI/Format.cs`.
+  - Layer model:
+    - The render-mode selector picks the base shading.
+    - The Elevation, Slope and Aspect rows: turning a row on switches to that mode, and each row's opacity blends its colours over the hillshade (`_TF_Layer.x`).
+    - Contours and the sector grid are overlays, each with its own opacity.
+  - Omitted, because no control may exist without a working implementation (§6 rule): the Elevation "gradient choice" control (only cividis is in LegendData; there is no second validated scale), and the Phase 3 rows (Geology, Resource, Infrastructure, suitability). Geology is shown in the right panel as `NO DATA` (§4).
+- [x] **T1.12** Fonts and the USS theme per §5. Check: font files and their OFL.txt are present (or `[!]` with the fallback recorded); U1 still passes.
+  - Evidence: check.sh → `PASS T1_12_FontsAndOflPresent_AndUssUsesThem`. The fonts and each `OFL.txt` come from google/fonts `ofl/` (Barlow Condensed SemiBold, Inter variable, JetBrains Mono variable). U1 still passes. ATTRIBUTION.md has a Fonts table.
+  - Files: `UI/Terraforge.uss` (§5 palette as variables, 0–2 px radii, 1 px dividers, 180 ms ease-out-cubic panel transitions, provenance tag styles) and `Fonts/**`.
+- [x] **T1.13** In-app attribution panel (opened from the top bar) mirroring ATTRIBUTION.md. Check: a test asserts the panel's text contains the GSI attribution string.
+  - Evidence: check.sh → `PASS T1_13_AttributionPanel_ContainsGsiAttribution_AndMirrorsAttributionMd`. The panel text contains 「出典：国土地理院 標高タイル」, and its key strings also appear in ATTRIBUTION.md.
+  - Files: `Runtime/UI/AttributionText.cs`. The panel opens from "DATA SOURCES" in the top bar.
+  - Japanese glyphs: verified in `Docs/screenshots/attribution_1920x1080.png`. 「出典：国土地理院 標高タイル」 renders through the OS font fallback on macOS. Fallback on Windows is **UNVERIFIED**; if it fails there, add Noto Sans JP (OFL).
+- [x] **T1.14** CaptureTool + `Tools/capture.sh`: batchmode **without** `-nographics` renders each render mode at 1920×1080 and 2560×1440 to `Docs/screenshots/<mode>_<w>x<h>.png`. Check: the files exist. If no GPU or display is available, mark `[!] UNVERIFIED — capture requires GPU`.
+  - Evidence: `bash Tools/capture.sh` prints `PASS Docs/screenshots/<mode>_<w>x<h>.png` ×12 and `PASS capture`. Each image is a composite of the scene RT and the UI Toolkit panel RT.
+  - Files: `Editor/CaptureTool.cs`, `Runtime/App/CaptureDriver.cs`, `Tools/capture.sh`.
+  - How the capture works: batchmode **with** graphics enters Play mode, then the driver adds the showcase state (summit selected; profile from 35.352 N, 138.655 E to 35.415 N, 138.865 E) and renders every mode at both sizes.
+  - Review round 1 (read every screenshot) fixed:
+    - the scale-bar label never updating (a NaN comparison);
+    - contour labels overflowing into the left panel (the viewport now clips);
+    - the default light horizontal scroller (now hidden, with a thin dark vertical scroller);
+    - missing contour labels in the first capture (the driver now waits for the contour job);
+    - the compass "N" overlapping the needle.
+  - check.sh after the fixes: `PASS compile`, `PASS editmode n=116`, `PASS data`, exit 0.
+  - Not yet reviewed (Phase 2):
+    - FPS and frame timing remain **UNMEASURED** until T2.2.
+    - Hover/cursor visuals and how mouse and keyboard interaction feels are **UNVERIFIED**. The pick probe (`pick probe viewport=null … ok=True`) only shows that the UI does not block viewport input.
+  - Noted for T2.1/T2.2, not fixed yet:
+    - The marker label string is rebuilt with `$"…"` every frame while something is selected.
+    - `UiControls.Sync` runs on every hover change.
+    - The aspect indicator is a symmetric bar, so north and south can't be told apart.
 
 ### Phase 2 — Visual Review and Performance (attended run, human in the loop)
-- [ ] **T2.1** Run capture, read every screenshot, review against the §5/§6 checklist, and fix concrete defects. At most 3 rounds.
-- [ ] **T2.2** `Tools/bench.sh`: build a development Standalone player, run it with `-terraforgeBenchmark -screen-width 1920 -screen-height 1080` (a 20 s scripted orbit across every render mode), and write `Logs/bench.json` with avg / p95 / p99 frame ms, GC allocations per frame, and peak memory. If it can't be run, record UNMEASURED. Never estimate.
+- [x] **T2.1** Run capture, read every screenshot, review against the §5/§6 checklist, and fix concrete defects. At most 3 rounds.
+  - Evidence: 2 rounds. Every screenshot read, with pixel measurements of panel borders on `solid_*.png`. After round 2: `bash Tools/check.sh` → `PASS compile`, `PASS editmode n=116`, `PASS data`, exit 0; `bash Tools/capture.sh` → 12 × `PASS …png`, `PASS capture`.
+  - §5/§6 checklist (after fixes):
+    - [x] top bar 56 px, left 300, right 340, bottom 240 at 1920×1080 (measured 56/300/340/240); ×1.333 at 2560×1440 (75/400/453/320)
+    - [x] viewport is the dominant area
+    - [x] wordmark, subtitle, region, CRS, dataset status, mode, FPS toggle
+    - [x] compass, scale bar, coordinate readout, selection marker + leader, A/B markers, sector outline, major-contour labels
+    - [x] provenance tag on every readout
+    - [x] yellow only on active controls / selection / key values; orange unused (no SCENARIO/SIMULATED yet)
+    - [x] radii 0–2 px, 1 px dividers, no glow
+    - [x] legends with ticks + units; profile chart axes in km / m
+  - Round 1 defects fixed:
+    - Top bar and bottom panel were flex-shrunk to 53 / 225 px (main row's content height). Fix: `flex-shrink: 0` on both; `.tf-main` gets `flex-basis: 0; min-height: 0`.
+    - Left-panel scroller covered the right-edge slider thumbs. Fix: 10 px right padding on scroll content.
+    - Chart y-axis forced to start at 0, and the "m" unit label overlapped the top tick. Fix: finer nice-step; the unit rides on the top tick.
+    - Scale bar read "2.00 km". Fix: `Format.ScaleBar` → "2 km". `Format.Distance` is unchanged; the profile metric still shows 20.32 km.
+    - Aspect indicator was a symmetric bar. Fix: Painter2D arrow (shaft + head), rotated by aspect.
+    - A/B marker labels vanished on pale slope classes. Fix: 1 px carbon border.
+    - Capture hover state was overwritten: the batchmode pointer sits at (0,0), which cleared hover and the profile cursor. Fix: `TerraforgeApp.PointerHoverEnabled`, turned off by the driver. The readout, chart cursor and 3D cursor marker are now visible in captures.
+    - Hover was re-picked only when the pointer moved, so the readout went stale while the camera moved. Fix: re-pick when the pointer, view matrix or projection matrix changes.
+    - Per-frame allocations:
+      - the marker label string is now built once per selection;
+      - `ProfileChart.CursorText` is cached per sample index;
+      - `UiControls.Sync` no longer runs on Hover / ProfileCursor changes.
+  - Round 2 defects fixed:
+    - Scale-bar label was illegible over light terrain. Fix: carbon backing panel.
+    - Compass "N" touched the needle. Fix: needle moved down 2 px.
+  - Known, not fixed:
+    - The yellow profile line has low contrast over the palest slope classes. Lines are 1 px, so a casing is not possible.
+    - A contour label can sit under an A/B marker; there is no label collision avoidance.
+    - Hover and keyboard/mouse feel in a live session: **UNVERIFIED**.
+- [x] **T2.2** `Tools/bench.sh`: build a development Standalone player, run it with `-terraforgeBenchmark -screen-width 1920 -screen-height 1080` (a 20 s scripted orbit across every render mode), and write `Logs/bench.json` with avg / p95 / p99 frame ms, GC allocations per frame, and peak memory. If it can't be run, record UNMEASURED. Never estimate.
+  - Evidence: `bash Tools/bench.sh` → `PASS bench build`, `PASS bench`. `Logs/bench.json` (final run):
+    ```
+    build development · OSXPlayer · Apple M2 (Mac14,2) · Metal · 1920x1080 windowed · vsync_count 0 · target_frame_rate -1
+    scenario: 20 s orbit (yaw 360°, pitch 25–55°, distance 12–35 km), all 6 modes, selection + profile set, 2 s warm-up excluded
+    frames 9058 · fps_avg 452.9 · frame_ms avg 2.208 / p50 2.154 / p95 2.695 / p99 3.587 / max 18.969
+    gc_alloc_bytes_per_frame_avg 19.6 · frames_with_gc_alloc 452 / 9058
+    peak_total_used_memory_mb 584.1 (reserved and system-used peaks also in the json)
+    ```
+  - First run, before the fix: 8225 frames; 2.432 / 3.012 / 5.445 ms (avg / p95 / p99); **6132 / 8225 frames allocated**, about 6 allocations per frame.
+    - Cause: while the camera orbits, every frame re-picked the terrain and rebuilt the hover readout string (the T2.1 stale-hover fix).
+    - Fix: camera-only re-picks are throttled to 10 Hz. Pointer-driven picks stay immediate.
+  - The remaining 452 allocating frames (≈ 22.6 per second) are not attributed by profiler; the 10 Hz readout accounts for up to about 200 of them. Per-frame allocation is therefore **not zero**. Recorded as a known limitation.
+  - Files:
+    - `Runtime/App/BenchmarkDriver.cs`: auto-spawned by `-terraforgeBenchmark`; preallocated buffers; ProfilerRecorder "GC Allocated In Frame" / "Total Used Memory"; nearest-rank percentiles.
+    - `Editor/BenchmarkBuild.cs`: development build to `Builds/Bench/` (git-ignored); PlayerSettings untouched.
+    - `Tools/bench.sh`: runs the binary inside the .app directly, so it gets the exit code.
+    - `Runtime/Interaction/CameraRig.cs`: `InputEnabled`, `SetTargetPose`.
+  - Caveat: these are development-build numbers on one machine, not a release build.
 
 ### Phase 3 — Extended (LOOP)
-- [ ] **T3.1** Suitability scenario per §3.7, with layer, sector % and badge. Check: a test on a synthetic grid gives the expected mask.
-- [ ] **T3.2** Scan effect: a radial sweep from the selected point, played once on selection to show the sampling radius used for sector stats. No looping ambient animation. Check: compiles; capture.
-- [ ] **T3.3** Contour highlight: the selected-elevation iso-line from T1.9 pulses once, then stays solid. Check: capture.
-- [ ] **T3.4** Infrastructure: `Tools/fetch_osm.py` (Overpass, highway=primary|secondary|tertiary, railway=rail) → GeoJSON in StreamingAssets → lines draped on the terrain. Attribution "© OpenStreetMap contributors, ODbL". Check: a test parses the GeoJSON and asserts all vertices are inside the bbox.
-- [ ] **T3.5** Geology: evaluate the GSJ Seamless Digital Geological Map of Japan (1:200,000) for licence and offline access. If it's usable, import it as a class raster with its legend. If not, the layer shows NO DATA and `[!]` records why. Never fabricate.
-- [ ] **T3.6** Simulated resource point cloud per §3.8 (compute + `DrawProceduralIndirect`, a single draw), with SIMULATED tags everywhere. Check: a test asserts the same seed gives the same field; U1.
-- [ ] **T3.7** Presentation mode: panels hidden, slow cinematic orbit on a precomputed path, any input exits. Check: U1.
+- [x] **T3.1** Suitability scenario per §3.7, with layer, sector % and badge. Check: a test on a synthetic grid gives the expected mask.
+  - Evidence: check.sh → `PASS compile`, `PASS T3_1_SyntheticGrid_ExpectedMask`, `PASS T3_1_SectorShare_EqualsBruteForce_AndParamsRerun`, U1 ×3 PASS, `PASS editmode n=118`, `PASS data`.
+    - The synthetic 20×12 grid covers:
+      - slope exactly at S_max and +0.001°;
+      - elevation 799.9 / 800 / 2000 / 2000.1 m;
+      - a flat patch on the SE border (interior and clamped-corner cells → water; edge cells → not water);
+      - a NoData cell, plus window cells touching it;
+      - a flat patch with 0.6 m relief (not water).
+    - The whole mask and the per-sector shares are compared against an independent brute-force reference, under two parameter sets.
+  - Mutation check: `s <= SlopeMax` → `s < SlopeMax` made both T3_1 tests FAIL. The file was then restored.
+  - Python pre-check on the real raster: the Lake Yamanaka centre (35.415 N, 138.865 E) is water. 1.29% of all cells are water, 68% of a 120×300 lake window, and 55% of cells are suitable at the defaults.
+  - Water-rule reading of §3.7: every cell in the 5×5 window has slope < 0.5°, AND the window relief is < 0.5 m. Edges clamp; a window that touches NoData is never water.
+  - Files:
+    - `Runtime/Analysis/Suitability.cs`: water mask built once (Burst); mask + sector-share jobs chained per parameter change; R8 point texture.
+    - `Runtime/App/{AppState,TerraforgeApp}.cs`: Scenario/Results changes; jobs polled in Update, never blocking.
+    - `Shaders/TerraforgeTerrain.shader`: `_TF_Scenario` uniform; orange 8 px screen-space hatch on suitable cells only. Uniform-driven, so no keyword is stripped in player builds.
+    - `TerrainMaterialController.SetSuitability`.
+    - UXML/USS: SUITABILITY layer row (toggle, opacity, max slope 1–45°, elevation band, legend, the fixed "HYPOTHETICAL SCENARIO — NOT AN ENGINEERING ASSESSMENT" note); viewport SCENARIO badge with hatch and current parameters; right-panel SUITABILITY row (cell class + sector %) with a SCENARIO tag.
+    - `UiControls` / `UiNames` and `Format.Band`.
+    - `Tests/EditMode/SuitabilityTests.cs`.
+  - Visual result: captured under T3.2/T3.3 (`suitability_*.png`).
+- [x] **T3.2** Scan effect: a radial sweep from the selected point, played once on selection to show the sampling radius used for sector stats. No looping ambient animation. Check: compiles; capture.
+  - Evidence: check.sh → `PASS compile`, `PASS T1_4_TerrainShader_AllModeVariantsAndPassesCompile` (with the new uniforms), `PASS T3_2_Scan_ExpandsOnce_ThenHidden`, `PASS T3_2_CoverRadius_ReachesFarthestSectorCorner`, `PASS editmode n=121`, `PASS data`. capture.sh → `PASS Docs/screenshots/scan_{1920x1080,2560x1440}.png`, `PASS capture`.
+    - Pixel diff of `scan_1920x1080` against `solid_1920x1080`: 803 px changed, bbox (654,378)–(884,487), around the summit selection.
+  - Design:
+    - The ring expands from the selected point to `CoverRadius`, the distance to the farthest corner of the selected sector. That is the area the §3.5 sector stats sample.
+    - Cells of the selected sector inside the ring get a 12% yellow tint.
+    - Timing: ease-out cubic over 1.2 s, fading out over the last 25%. It plays once per selection and nothing loops.
+    - `_TF_Scan` is a uniform, not a keyword. The phase is a plain value (`TerraforgeApp.ScanPhase`) that drivers can freeze.
+  - Files: `Runtime/Rendering/OneShotEffects.cs`, `Shaders/TerraforgeTerrain.shader`, `TerrainMaterialController.SetScan`, `Runtime/App/TerraforgeApp.cs`, `Runtime/App/CaptureDriver.cs` (extra shots), `Tools/capture.sh`, `Tests/EditMode/OneShotEffectsTests.cs`.
+- [x] **T3.3** Contour highlight: the selected-elevation iso-line from T1.9 pulses once, then stays solid. Check: capture.
+  - Evidence: capture.sh → `PASS Docs/screenshots/contourpulse_{1920x1080,2560x1440}.png`, `PASS capture`. `PASS T3_3_Pulse_Once_ThenSolid`.
+    - The shot selects a flank point at 35.3606 N, 138.7000 E (2164.8 m, SEC-0907) and freezes the pulse at phase 0.5, so the 2164.8 m iso-line is drawn whitened.
+    - Pixel diff against `solid_1920x1080`: 8677 px changed.
+    - The first attempt used the summit selection. Its 3771 m line is a tiny loop, so only 4 px changed, which is why the shot uses the flank point.
+  - Timing: a single sine bump toward white over 0.9 s (`_TF_Pulse` in TerraforgeLines.shader), then solid yellow. It starts when the selected contour job completes.
+  - Also fixed in this round: the right-panel SUITABILITY row clipped its SCENARIO tag. The sector share moved to its own "SUITABLE AREA" row in the sector statistics block, with a SCENARIO tag.
+- [x] **T3.4** Infrastructure: `Tools/fetch_osm.py` (Overpass, highway=primary|secondary|tertiary, railway=rail) → GeoJSON in StreamingAssets → lines draped on the terrain. Attribution "© OpenStreetMap contributors, ODbL". Check: a test parses the GeoJSON and asserts all vertices are inside the bbox.
+  - Evidence: `python3 Tools/fetch_osm.py` → `456 features, 8049 vertices, kinds {secondary: 99, primary: 13, tertiary: 344}`, accessed 2026-11-26T07:27:20Z. One Overpass 502 was retried. A Python re-check found 0 of 8049 vertices outside bbox_actual.
+    - check.sh → `PASS T3_4_GeoJson_Parses_AllVerticesInsideBBox`, `PASS MiniJson_ParsesSubsetAndRejectsGarbage`, `PASS T1_13_…` (now also mirrors the OSM attribution).
+    - Mutation check: one vertex injected at 138.95 E gave `FAIL … vertex 35.4,138.95 outside bbox`. The file was restored byte-identical.
+    - capture → `PASS infrastructure_{1920x1080,2560x1440}.png`; 7003 px darker than `solid_1920x1080`.
+  - **Rail: 0 ways.** Overpass returns no `railway=rail` way inside this bbox; the Fujikyu and JR Gotemba lines lie just outside it. Recorded in the UI summary ("RAIL 0 WAYS IN BBOX") and in ATTRIBUTION.md. The bbox was not widened.
+  - Files:
+    - `Tools/fetch_osm.py`: generic User-Agent; Liang–Barsky clipping with way splitting; cache in `Tools/.cache/osm/`.
+    - `Assets/StreamingAssets/TerraforgeExtra/osm_infrastructure.geojson`.
+    - `Runtime/Data/{MiniJson,InfrastructureData}.cs`.
+    - `TerraforgeApp.BuildInfrastructure`: segments densified to min(dx, dy) and draped on raw heights.
+    - `LineLayer.{SetVisible,SetOpacity,SetTintRgb}`.
+    - Left-panel INFRASTRUCTURE row with an OSM tag; ATTRIBUTION.md and AttributionText.cs.
+  - Round-1 visual fix: off-white roads vanished on the Solid hillshade. Roads are now carbon on the light modes and off-white on Wireframe/Contours.
+  - Known limitation: at 1 px the roads are similar in weight to contour lines.
+- [x] **T3.5** Geology: evaluate the GSJ Seamless Digital Geological Map of Japan (1:200,000) for licence and offline access. If it's usable, import it as a class raster with its legend. If not, the layer shows NO DATA and `[!]` records why. Never fabricate.
+  - Evaluation (verified online 2026-11-26): **usable**.
+    - Licence: 政府標準利用規約（第2.0版）準拠, compatible with CC BY 4.0. Attribution and an edit notice are required.
+    - Tiles: paletted PNG, no anti-aliasing. All 3,118,189 opaque pixels are exact legend colours, and no legend colour maps to two symbols.
+  - Evidence: `python3 Tools/fetch_gsj_geology.py` → `tiles 48, grid 1748×1215 at z13 origin (1856096,827468), classes 12, no-polygon px 27539, spot checks 12/12 OK`.
+    - The 12 spot checks compare raster pixels with the per-pixel legend API.
+    - The import aborts on any non-legend colour or partial alpha.
+    - check.sh → `PASS T3_5_Geology_AlignedWithDem_KnownClasses` (z13 origin = z14 origin / 2; summit = `H_vbs_al` per the point API; Lake Yamanaka centre = no polygon; legend counts cover the raster), `PASS T1_13_…` (GSJ attribution mirrored).
+    - capture → `PASS geology_{1920x1080,2560x1440}.png`. The right panel reads "BASALT LAVA & PYROCLASTIC ROCKS" with a GSJ tag at the summit.
+  - Alignment: the DEM z14 origin and size are even, so each z13 geology pixel covers exactly 2×2 DEM cells. Same Web Mercator grid, so no resampling is needed.
+  - Lake Yamanaka has no polygon and shows NO DATA (§4).
+  - Files: `Tools/fetch_gsj_geology.py`, `Assets/StreamingAssets/TerraforgeExtra/gsj_geology_z13.{raw,json}`, `Runtime/Data/GeologyData.cs`, terrain shader `_TF_Geology` / `_TF_GeologyTex` (point-sampled legend colours, hillshade-modulated), `TerrainMaterialController.SetGeology`, GEOLOGY layer row with legend sorted by area, right-panel geology readout, `Tests/EditMode/GeologyTests.cs`, ATTRIBUTION.md / AttributionText.cs.
+- [x] **T3.6** Simulated resource point cloud per §3.8 (compute + `DrawProceduralIndirect`, a single draw), with SIMULATED tags everywhere. Check: a test asserts the same seed gives the same field; U1.
+  - Evidence: check.sh →
+    - `PASS T3_6_SameSeed_SameField_DifferentSeed_Differs`
+    - `PASS T3_6_Gpu_MatchesCpuReference_AndIsDeterministic` (1024 points, GPU vs CPU max error < 1e-4)
+    - `PASS T3_6_Generate_OnRealDem_PointCountMatchesCpu_AndRepeats` (log: `voxels 127840, points gpu 19474 cpu 19474`)
+    - `PASS T1_5_…` (compute shader and point material wired as assets)
+    - U1 ×3 PASS, `PASS editmode n=127`
+  - Mutation check: one HLSL hash constant changed (277803737 → 277803739) gave `FAIL … GPU vs CPU max error 0.552` and `FAIL … GPU 22000 vs CPU 19474`. The file was restored.
+  - capture → `PASS resource_{1920x1080,2560x1440}.png`. Shows the orange point clusters, the SIMULATED badge with seed and lattice parameters, and right-panel RESOURCE `0.52 · SEED 1337` plus RESOURCE INDEX (sector), both tagged SIMULATED.
+  - Design:
+    - Field: 4-octave fBm of value noise (quintic fade) on a PCG integer-hash lattice, λ 1500 m, fixed seed 1337.
+    - Implemented twice with identical arithmetic: `Runtime/Rendering/ResourceField.cs` (CPU reference) and `Shaders/ResourceFieldNoise.hlsl`.
+    - Lattice: 200 m columns × 10 layers at 50 m steps (0–500 m below the DEM surface) = 127,840 voxels. Points with value > 0.62 are appended (19,474).
+    - The compute shader `ResourceField.compute` runs once per seed. `CopyCount` feeds the instance count, and the draw is one `Graphics.RenderPrimitivesIndirect` call per frame.
+    - 6 vertices per point form a camera-facing quad from `SV_VertexID`, because point topology is 1 px on D3D11.
+    - ZTest Always, so the sub-surface cloud shows through the terrain.
+    - Sector means (SIMULATED) are computed on a background task.
+- [x] **T3.7** Presentation mode: panels hidden, slow cinematic orbit on a precomputed path, any input exits. Check: U1.
+  - Evidence: check.sh → `PASS U1_EveryControlHasHandler_AndRequiredNamesExist` (new `tf-btn-presentation` bound), `PASS U1_Enforce_HidesUnboundControl`, `PASS U1_SyncReflectsState`, `PASS T3_7_Path_PeriodicContinuousAndClamped`, `PASS T3_7_PresentationState_TogglesAndRaisesOnce`, `PASS editmode n=129`, `PASS data`. capture → `PASS presentation_{1920x1080,2560x1440}.png` (panels, badges, readout and marker labels hidden; exit hint shown).
+  - Path:
+    - `PresentationPath` is precomputed on entry: 720 samples, one 360° revolution per 120 s, starting from the current yaw.
+    - Pitch 32 ± 7°, distance 26 ± 5 km, around the home focus.
+    - It feeds the rig's critically damped target pose.
+  - Exit rule:
+    - Any key press, mouse button or wheel exits. Raw mouse motion does **not**, so jitter can't exit immediately.
+    - The P press that entered is ignored on its entry frame; P pressed again exits like any key.
+    - The top-bar "PRESENT (P)" button enters.
+  - Live feel (smoothness, exit responsiveness): **UNVERIFIED**. Only the captured state and the pure path are tested.
 
 ### Phase 4 — Delivery
-- [ ] **T4.1** README.md covering: setup (Unity version, `UNITY_PATH`, Python dependencies, the fetch script, Git LFS), how to run, controls, architecture summary, analysis formulas (link to §3), and the data honesty rules.
-- [ ] **T4.2** ATTRIBUTION.md complete: every dataset with source, licence, coverage, resolution and access date; every font with its licence.
-- [ ] **T4.3** `REPORT.md` covering: implemented features, the verification table (every §8 ID with PASS / FAIL / UNVERIFIED), benchmark results or UNMEASURED, and known limitations.
+- [x] **T4.1** README.md covering: setup (Unity version, `UNITY_PATH`, Python dependencies, the fetch script, Git LFS), how to run, controls, architecture summary, analysis formulas (link to §3), and the data honesty rules.
+  - Evidence: `README.md` sections:
+    - Setup: Unity 6000.6.7f1, `UNITY_PATH` fallback, Python numpy/Pillow (+certifi), all three fetch scripts, Git LFS.
+    - Run: Build Scene → Play; check/capture/bench tools.
+    - Controls: the §6 input map plus the PRESENT button.
+    - Architecture summary and data flow.
+    - Analysis formulas, linking PLAN.md §3.1–§3.8.
+    - Data honesty: the §4 tags plus GSJ/OSM.
+- [x] **T4.2** ATTRIBUTION.md complete: every dataset with source, licence, coverage, resolution and access date; every font with its licence.
+  - Evidence: ATTRIBUTION.md has a field table for each dataset with Attribution, Source, Licence, Coverage, Resolution and Access date:
+    - GSI 標高タイル: PDL1.0 terms; accessed 2026-11-26.
+    - GSJ Seamless V2: Japanese Government Standard Terms v2.0, CC BY 4.0-compatible; includes the required edit notice; accessed 2026-11-26.
+    - OpenStreetMap: ODbL 1.0, share-alike note; accessed 2026-11-26T07:27:20Z.
+  - A "Synthetic data" note covers the SIMULATED resource field and the SCENARIO suitability.
+  - Fonts table: Barlow Condensed, Inter and JetBrains Mono, all SIL OFL 1.1, each shipped with its OFL.txt.
+  - T1.13 checks that the in-app panel mirrors the GSI, OSM and GSJ attribution strings and the fonts.
+- [x] **T4.3** `REPORT.md` covering: implemented features, the verification table (every §8 ID with PASS / FAIL / UNVERIFIED), benchmark results or UNMEASURED, and known limitations.
+  - Evidence: `REPORT.md` contains:
+    - the feature table;
+    - the §8 table, built from a fresh final run (`Logs/check/final.txt`: `PASS compile`, `PASS editmode n=129`, `PASS data`, exit 0) — all 19 IDs PASS;
+    - the benchmark from a fresh run on the final build: `bash Tools/bench.sh` → `PASS bench`. Defaults: 8424 frames, 2.374 / 3.969 / 5.561 ms (avg / p95 / p99). All Phase 3 layers on: 7961 frames, 2.512 / 4.690 / 5.648 ms;
+    - the capture summary;
+    - known limitations and UNVERIFIED items.
 
 ---
 
@@ -453,3 +705,11 @@ Global globe or streaming terrain, 3D Tiles, WebGL builds, real mineral predicti
 - **G3 slope.** Computed inside the protected test with a reference Horn implementation (§3.1/§3.2), because DerivativesJob arrives in T1.2. This also makes G3 independent of the Phase 1 analysis code.
 - **check.sh test step.** It runs without `-nographics`, so Phase 1 texture-upload tests have a graphics device. The compile step uses `-nographics` as specified.
 - **Protected API surface (note for Phase 1).** G1–G4 depend on these signatures: `DemLoader.Load(string, Allocator, out DatasetMetadata)`, `DemLoader.DefaultDirectory`, `DemRaster.{Heights, NoDataMask, Width, Height, PixelOriginY, Get, IsNoData, CellCenterGeo, GeoToRaster}`, `DatasetMetadata.bbox_actual.Center`, `LocalTangentPlane.{ToLocal, ToGeo}`, `WebMercator.{PixelToLat, DeltaLambda}` and `Ellipsoid.{MeridianRadius, PrimeVerticalRadius}`. Keep them source-compatible. Add the T1.1 async loader as a new overload instead of changing `Load`.
+- **Check runs batched (T1.7–T1.13).** The user asked for every remaining task in one session, so one check.sh run covered T1.7–T1.10 and another covered T1.11–T1.13, instead of one run per turn. Each task's own tests appear in the run's output.
+- **Capture driver location.** `CaptureDriver` is in the Runtime assembly, because Unity refuses to attach editor-assembly MonoBehaviours in Play mode. `WaitForEndOfFrame` never resumes in batchmode, so the driver steps frames and calls `Camera.Render()` itself.
+- **New data folder (T3.4/T3.5).** `Assets/StreamingAssets/Terraforge/` is protected, so the OSM GeoJSON and the GSJ geology raster live in the sibling folder `Assets/StreamingAssets/TerraforgeExtra/`.
+- **Source tags beyond §4.** Infrastructure and geology are source data, but not DEM. They carry `OSM` and `GSJ` tags, styled like `DEM` (source data, interpolated at most). Each switches to `NO DATA` when its file is missing.
+- **T0.4 evidence typo.** The T0.4 evidence lists the pixel origin as (3712880, 1614054). The dataset metadata says **(3712192, 1654936)**, which matches the recorded tile range x 14500… (14500·256 = 3712000). The metadata and code were always correct; only the note was wrong. Found while aligning the T3.5 geology grid.
+- **Check runs batched (Phase 3).** T3.2+T3.3 shared one check/capture cycle; the other Phase 3 tasks each had their own.
+- **Benchmark `runInBackground`.** The first final bench run hung for 32 minutes. The cause: the player was launched from a background shell, and ProjectSettings had `runInBackground: 0`, so Unity paused the unfocused player. `BenchmarkDriver` now sets `Application.runInBackground = true` and records it in bench.json. ProjectSettings are unchanged. `bench.sh` also runs a second pass with `-benchAllLayers`.
+- **Elevation gradient choice.** It is omitted, because only cividis exists in LegendData and §6 forbids non-working controls. Adding batlow needs its published colour table.

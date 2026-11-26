@@ -1,0 +1,312 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/Terraforge/UI/Terraforge.uss" />
+    <ui:VisualElement name="tf-root" class="tf-root" picking-mode="Ignore">
+
+        <ui:VisualElement name="tf-topbar" class="tf-topbar">
+            <ui:VisualElement class="tf-topbar__brand">
+                <ui:Label name="tf-wordmark" text="TERRAFORGE" class="tf-wordmark" />
+                <ui:Label name="tf-subtitle" text="GEOSPATIAL RESOURCE INTELLIGENCE SYSTEM" class="tf-label tf-subtitle" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tf-topbar__divider" />
+            <ui:VisualElement class="tf-topbar__field">
+                <ui:Label text="REGION" class="tf-label tf-label--caption" />
+                <ui:Label name="tf-region" text="MT. FUJI / YAMANAKA" class="tf-label tf-topbar__value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tf-topbar__field">
+                <ui:Label text="CRS" class="tf-label tf-label--caption" />
+                <ui:Label name="tf-crs" text="EPSG:3857 GRID · LOCAL ENU (WGS84)" class="tf-num tf-topbar__value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tf-topbar__field">
+                <ui:Label text="DATASET" class="tf-label tf-label--caption" />
+                <ui:Label name="tf-status" text="—" class="tf-num tf-topbar__value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tf-topbar__field">
+                <ui:Label text="MODE" class="tf-label tf-label--caption" />
+                <ui:Label name="tf-mode-readout" text="SOLID" class="tf-num tf-topbar__value tf-accent" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tf-spacer" />
+            <ui:Label name="tf-fps" text="" class="tf-num tf-topbar__fps" />
+            <ui:Button name="tf-btn-presentation" text="PRESENT (P)" class="tf-control tf-button tf-button--small" />
+            <ui:Button name="tf-btn-fps" text="FPS" class="tf-control tf-button tf-button--small" />
+            <ui:Button name="tf-btn-attribution" text="DATA SOURCES" class="tf-control tf-button tf-button--small" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="tf-main" class="tf-main" picking-mode="Ignore">
+
+            <ui:VisualElement name="tf-left" class="tf-panel tf-panel--left">
+                <ui:VisualElement class="tf-panel__header">
+                    <ui:Label text="DATA LAYERS" class="tf-heading" />
+                    <ui:Button name="tf-left-toggle" text="‹" class="tf-control tf-button tf-button--icon" />
+                </ui:VisualElement>
+                <ui:ScrollView name="tf-left-body" mode="Vertical" horizontal-scroller-visibility="Hidden" class="tf-panel__body">
+                    <ui:Label text="RENDER MODE" class="tf-label tf-label--caption" />
+                    <ui:VisualElement class="tf-segmented">
+                        <ui:Button name="tf-mode-solid" text="SOLID" class="tf-control tf-button tf-segmented__item" />
+                        <ui:Button name="tf-mode-wireframe" text="WIRE" class="tf-control tf-button tf-segmented__item" />
+                        <ui:Button name="tf-mode-contours" text="CONTOUR" class="tf-control tf-button tf-segmented__item" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tf-segmented">
+                        <ui:Button name="tf-mode-elevation" text="ELEVATION" class="tf-control tf-button tf-segmented__item" />
+                        <ui:Button name="tf-mode-slope" text="SLOPE" class="tf-control tf-button tf-segmented__item" />
+                        <ui:Button name="tf-mode-aspect" text="ASPECT" class="tf-control tf-button tf-segmented__item" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="tf-row tf-row--param">
+                        <ui:Label text="VERTICAL EXAGGERATION" class="tf-label tf-label--caption" />
+                        <ui:Label name="tf-exaggeration-value" text="1.5×" class="tf-num tf-accent" />
+                    </ui:VisualElement>
+                    <ui:Slider name="tf-exaggeration" low-value="1" high-value="5" value="1.5" class="tf-control tf-slider" />
+
+                    <ui:VisualElement name="tf-layer-elevation" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-elevation-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="ELEVATION" class="tf-label tf-layer__name" />
+                            <ui:Label text="DEM" class="tf-tag tf-tag--dem" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-elevation-opacity" label="OPACITY" low-value="0" high-value="1" value="1" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement class="tf-row tf-row--param">
+                            <ui:Label text="CLAMP" class="tf-label tf-label--caption" />
+                            <ui:Label name="tf-elev-clamp-value" text="—" class="tf-num" />
+                        </ui:VisualElement>
+                        <ui:MinMaxSlider name="tf-elev-clamp" low-limit="0" high-limit="4000" min-value="0" max-value="4000" class="tf-control tf-slider" />
+                        <ui:VisualElement name="tf-legend-elevation" class="tf-legend tf-legend--gradient" />
+                        <ui:VisualElement class="tf-legend__ticks">
+                            <ui:Label name="tf-legend-elev-min" text="—" class="tf-num tf-legend__tick" />
+                            <ui:Label name="tf-legend-elev-mid" text="—" class="tf-num tf-legend__tick" />
+                            <ui:Label name="tf-legend-elev-max" text="—" class="tf-num tf-legend__tick" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-contours" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-contours-visible" value="true" class="tf-control tf-toggle" />
+                            <ui:Label text="CONTOURS" class="tf-label tf-layer__name" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-contours-opacity" label="OPACITY" low-value="0" high-value="1" value="1" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:Label text="INTERVAL (M)" class="tf-label tf-label--caption" />
+                        <ui:VisualElement class="tf-segmented">
+                            <ui:Button name="tf-contour-10" text="10" class="tf-control tf-button tf-segmented__item tf-num" />
+                            <ui:Button name="tf-contour-20" text="20" class="tf-control tf-button tf-segmented__item tf-num" />
+                            <ui:Button name="tf-contour-50" text="50" class="tf-control tf-button tf-segmented__item tf-num" />
+                            <ui:Button name="tf-contour-100" text="100" class="tf-control tf-button tf-segmented__item tf-num" />
+                        </ui:VisualElement>
+                        <ui:Label text="MAJOR EVERY" class="tf-label tf-label--caption" />
+                        <ui:VisualElement class="tf-segmented">
+                            <ui:Button name="tf-major-4" text="4" class="tf-control tf-button tf-segmented__item tf-num" />
+                            <ui:Button name="tf-major-5" text="5" class="tf-control tf-button tf-segmented__item tf-num" />
+                            <ui:Button name="tf-major-10" text="10" class="tf-control tf-button tf-segmented__item tf-num" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-slope" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-slope-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="SLOPE" class="tf-label tf-layer__name" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-slope-opacity" label="OPACITY" low-value="0" high-value="1" value="1" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement name="tf-legend-slope" class="tf-legend tf-legend--classes" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-aspect" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-aspect-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="ASPECT" class="tf-label tf-layer__name" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-aspect-opacity" label="OPACITY" low-value="0" high-value="1" value="1" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement name="tf-legend-aspect" class="tf-legend tf-legend--classes" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-grid" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-grid-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="SECTOR GRID 1 KM" class="tf-label tf-layer__name" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-grid-opacity" label="OPACITY" low-value="0" high-value="1" value="0.35" class="tf-control tf-slider tf-slider--labelled" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-geology" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-geology-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="GEOLOGY" class="tf-label tf-layer__name" />
+                            <ui:Label name="tf-geology-tag" text="GSJ" class="tf-tag tf-tag--dem" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-geology-opacity" label="OPACITY" low-value="0" high-value="1" value="0.8" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement name="tf-legend-geology" class="tf-legend tf-legend--list" />
+                        <ui:Label name="tf-geology-source" text="—" class="tf-label tf-label--caption tf-geology-source" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-infrastructure" class="tf-layer">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-infrastructure-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="INFRASTRUCTURE" class="tf-label tf-layer__name" />
+                            <ui:Label name="tf-infra-tag" text="OSM" class="tf-tag tf-tag--dem" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-layer-infrastructure-opacity" label="OPACITY" low-value="0" high-value="1" value="0.9" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:Label name="tf-infra-summary" text="—" class="tf-num tf-infra-summary" />
+                        <ui:Label text="© OPENSTREETMAP CONTRIBUTORS · ODbL" class="tf-label tf-label--caption" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-resource" class="tf-layer tf-layer--simulated">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-resource-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="RESOURCE FIELD" class="tf-label tf-layer__name" />
+                            <ui:Label text="SIMULATED" class="tf-tag tf-tag--simulated" />
+                        </ui:VisualElement>
+                        <ui:Label text="SIMULATED — SYNTHETIC fBm FIELD, NO GEOLOGICAL MEANING" class="tf-label tf-scenario-note" />
+                        <ui:Slider name="tf-layer-resource-opacity" label="OPACITY" low-value="0" high-value="1" value="0.7" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement class="tf-legend tf-legend--classes">
+                            <ui:VisualElement class="tf-legend__class"><ui:VisualElement class="tf-legend__swatch tf-hatch" /><ui:Label name="tf-resource-seed" text="—" class="tf-num" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label name="tf-resource-info" text="—" class="tf-label tf-scenario-note tf-muted" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="tf-layer-suitability" class="tf-layer tf-layer--scenario">
+                        <ui:VisualElement class="tf-layer__head">
+                            <ui:Toggle name="tf-layer-suitability-visible" class="tf-control tf-toggle" />
+                            <ui:Label text="SUITABILITY" class="tf-label tf-layer__name" />
+                            <ui:Label text="SCENARIO" class="tf-tag tf-tag--scenario" />
+                        </ui:VisualElement>
+                        <ui:Label text="HYPOTHETICAL SCENARIO — NOT AN ENGINEERING ASSESSMENT" class="tf-label tf-scenario-note" />
+                        <ui:Slider name="tf-layer-suitability-opacity" label="OPACITY" low-value="0" high-value="1" value="0.85" class="tf-control tf-slider tf-slider--labelled" />
+                        <ui:VisualElement class="tf-row tf-row--param">
+                            <ui:Label text="MAX SLOPE" class="tf-label tf-label--caption" />
+                            <ui:Label name="tf-suit-slope-value" text="—" class="tf-num" />
+                        </ui:VisualElement>
+                        <ui:Slider name="tf-suit-slope" low-value="1" high-value="45" value="15" class="tf-control tf-slider" />
+                        <ui:VisualElement class="tf-row tf-row--param">
+                            <ui:Label text="ELEVATION BAND" class="tf-label tf-label--caption" />
+                            <ui:Label name="tf-suit-band-value" text="—" class="tf-num" />
+                        </ui:VisualElement>
+                        <ui:MinMaxSlider name="tf-suit-band" low-limit="0" high-limit="4000" min-value="800" max-value="2000" class="tf-control tf-slider" />
+                        <ui:VisualElement class="tf-legend tf-legend--classes">
+                            <ui:VisualElement class="tf-legend__class"><ui:VisualElement class="tf-legend__swatch tf-hatch" /><ui:Label text="SUITABLE" class="tf-num" /></ui:VisualElement>
+                            <ui:VisualElement class="tf-legend__class"><ui:VisualElement class="tf-legend__swatch tf-swatch--plain" /><ui:Label text="NOT SUITABLE / WATER" class="tf-num" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="WATER: SLOPE &lt; 0.5° AND RELIEF &lt; 0.5 M OVER 5×5 CELLS" class="tf-label tf-scenario-note tf-muted" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="tf-viewport" class="tf-viewport" picking-mode="Ignore">
+                <ui:VisualElement name="tf-labels" class="tf-overlay-layer" picking-mode="Ignore" />
+                <ui:Label name="tf-marker-label" class="tf-num tf-marker-label tf-hidden" picking-mode="Ignore" />
+                <ui:Label name="tf-marker-a" text="A" class="tf-num tf-profile-marker tf-hidden" picking-mode="Ignore" />
+                <ui:Label name="tf-marker-b" text="B" class="tf-num tf-profile-marker tf-hidden" picking-mode="Ignore" />
+                <ui:VisualElement name="tf-compass" class="tf-compass" picking-mode="Ignore">
+                    <ui:VisualElement name="tf-compass-dial" class="tf-compass__dial" picking-mode="Ignore">
+                        <ui:VisualElement class="tf-compass__needle" picking-mode="Ignore" />
+                        <ui:Label text="N" class="tf-compass__n" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="tf-scalebar" class="tf-scalebar" picking-mode="Ignore">
+                    <ui:VisualElement name="tf-scalebar-bar" class="tf-scalebar__bar" picking-mode="Ignore" />
+                    <ui:Label name="tf-scalebar-label" text="—" class="tf-num tf-scalebar__label" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tf-readout" class="tf-readout" picking-mode="Ignore">
+                    <ui:Label name="tf-readout-text" text="—" class="tf-num" picking-mode="Ignore" />
+                    <ui:Label text="DEM" class="tf-tag tf-tag--dem" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tf-badges" class="tf-badges" picking-mode="Ignore">
+                <ui:VisualElement name="tf-simulated-badge" class="tf-badge tf-badge--simulated tf-hidden" picking-mode="Ignore">
+                    <ui:VisualElement class="tf-badge__hatch tf-hatch" picking-mode="Ignore" />
+                    <ui:VisualElement class="tf-badge__body" picking-mode="Ignore">
+                        <ui:Label text="SIMULATED · SYNTHETIC RESOURCE FIELD — NO GEOLOGICAL MEANING" class="tf-label tf-badge__title" picking-mode="Ignore" />
+                        <ui:Label name="tf-simulated-badge-params" text="—" class="tf-num tf-badge__params" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="tf-scenario-badge" class="tf-badge tf-badge--scenario tf-hidden" picking-mode="Ignore">
+                    <ui:VisualElement class="tf-badge__hatch tf-hatch" picking-mode="Ignore" />
+                    <ui:VisualElement class="tf-badge__body" picking-mode="Ignore">
+                        <ui:Label text="SCENARIO · HYPOTHETICAL SCENARIO — NOT AN ENGINEERING ASSESSMENT" class="tf-label tf-badge__title" picking-mode="Ignore" />
+                        <ui:Label name="tf-scenario-badge-params" text="—" class="tf-num tf-badge__params" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="tf-presentation-hint" text="PRESENTATION · ANY KEY, CLICK OR SCROLL TO EXIT" class="tf-label tf-presentation-hint" picking-mode="Ignore" />
+                <ui:Label name="tf-loading" text="LOADING DEM" class="tf-num tf-loading" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="tf-right" class="tf-panel tf-panel--right">
+                <ui:VisualElement class="tf-panel__header">
+                    <ui:Button name="tf-right-toggle" text="›" class="tf-control tf-button tf-button--icon" />
+                    <ui:Label text="SECTOR ANALYSIS" class="tf-heading" />
+                </ui:VisualElement>
+                <ui:ScrollView name="tf-right-body" mode="Vertical" horizontal-scroller-visibility="Hidden" class="tf-panel__body">
+                    <ui:Label name="tf-right-empty" text="CLICK THE TERRAIN TO SELECT A POINT" class="tf-label tf-empty" />
+                    <ui:VisualElement name="tf-right-content" class="tf-hidden">
+                        <ui:Label name="tf-sector-id" text="SEC-0000" class="tf-sector-id tf-num" />
+                        <ui:VisualElement class="tf-kv"><ui:Label text="LATITUDE" class="tf-label tf-kv__k" /><ui:Label name="tf-lat" class="tf-num tf-kv__v" /><ui:Label text="DEM" class="tf-tag tf-tag--dem" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="LONGITUDE" class="tf-label tf-kv__k" /><ui:Label name="tf-lon" class="tf-num tf-kv__v" /><ui:Label text="DEM" class="tf-tag tf-tag--dem" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="ELEVATION" class="tf-label tf-kv__k" /><ui:Label name="tf-elev" class="tf-num tf-kv__v tf-accent" /><ui:Label text="DEM" class="tf-tag tf-tag--dem" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="SLOPE" class="tf-label tf-kv__k" /><ui:Label name="tf-slope" class="tf-num tf-kv__v" /><ui:Label text="DERIVED" class="tf-tag tf-tag--derived" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv">
+                            <ui:Label text="ASPECT" class="tf-label tf-kv__k" />
+                            <ui:VisualElement name="tf-aspect-arrow-box" class="tf-aspect-arrow-box"><ui:VisualElement name="tf-aspect-arrow" class="tf-aspect-arrow" /></ui:VisualElement>
+                            <ui:Label name="tf-aspect" class="tf-num tf-kv__v" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="SUITABILITY" class="tf-label tf-kv__k" /><ui:Label name="tf-suitability" text="—" class="tf-num tf-kv__v" /><ui:Label text="SCENARIO" class="tf-tag tf-tag--scenario" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="RESOURCE" class="tf-label tf-kv__k" /><ui:Label name="tf-resource" text="—" class="tf-num tf-kv__v" /><ui:Label text="SIMULATED" class="tf-tag tf-tag--simulated" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv tf-kv--tall"><ui:Label text="GEOLOGY" class="tf-label tf-kv__k" /><ui:Label name="tf-geology" text="—" class="tf-num tf-kv__v tf-kv__v--wrap" /><ui:Label name="tf-geology-value-tag" text="GSJ" class="tf-tag tf-tag--dem" /></ui:VisualElement>
+
+                        <ui:VisualElement class="tf-divider" />
+                        <ui:VisualElement class="tf-row tf-row--param">
+                            <ui:Label text="SECTOR STATISTICS · 1 KM" class="tf-label tf-label--caption" />
+                            <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="MIN ELEV" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-min" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="MAX ELEV" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-max" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="MEAN ELEV" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-mean" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="MEAN SLOPE" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-meanslope" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="RESOURCE INDEX" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-resource" text="—" class="tf-num tf-kv__v" /><ui:Label text="SIMULATED" class="tf-tag tf-tag--simulated" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="SUITABLE AREA" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-suitable" text="—" class="tf-num tf-kv__v" /><ui:Label text="SCENARIO" class="tf-tag tf-tag--scenario" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="SLOPE &gt; 30°" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-steep" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:VisualElement class="tf-kv"><ui:Label text="CELLS / NO DATA" class="tf-label tf-kv__k" /><ui:Label name="tf-stat-cells" class="tf-num tf-kv__v" /></ui:VisualElement>
+                        <ui:Button name="tf-btn-clear-selection" text="CLEAR SELECTION" class="tf-control tf-button" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="tf-bottom" class="tf-panel tf-panel--bottom">
+            <ui:VisualElement class="tf-panel__header">
+                <ui:Label text="TERRAIN PROFILE" class="tf-heading" />
+                <ui:Label text="DERIVED" class="tf-tag tf-tag--derived" />
+                <ui:VisualElement class="tf-spacer" />
+                <ui:Button name="tf-btn-clear-profile" text="CLEAR" class="tf-control tf-button tf-button--small" />
+                <ui:Button name="tf-bottom-toggle" text="ˇ" class="tf-control tf-button tf-button--icon" />
+            </ui:VisualElement>
+            <ui:VisualElement name="tf-bottom-body" class="tf-panel__body tf-profile">
+                <ui:VisualElement name="tf-profile-chart" class="tf-profile__chart">
+                    <ui:Label name="tf-profile-empty" text="SHIFT + CLICK TWO POINTS TO DRAW A PROFILE (A → B)" class="tf-label tf-empty" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tf-profile-metrics" class="tf-profile__metrics">
+                    <ui:VisualElement class="tf-metric"><ui:Label text="DISTANCE" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-distance" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="MIN ELEV" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-min" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="MAX ELEV" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-max" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="RELIEF" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-relief" text="—" class="tf-num tf-metric__v tf-accent" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="NET ΔH (B−A)" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-net" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="MEAN SLOPE" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-meanslope" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                    <ui:VisualElement class="tf-metric"><ui:Label text="NET GRADE" class="tf-label tf-label--caption" /><ui:Label name="tf-pm-grade" text="—" class="tf-num tf-metric__v" /></ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="tf-attribution" class="tf-modal tf-hidden">
+            <ui:VisualElement class="tf-modal__panel">
+                <ui:VisualElement class="tf-panel__header">
+                    <ui:Label text="DATA SOURCES &amp; ATTRIBUTION" class="tf-heading" />
+                    <ui:VisualElement class="tf-spacer" />
+                    <ui:Button name="tf-btn-attribution-close" text="CLOSE" class="tf-control tf-button tf-button--small" />
+                </ui:VisualElement>
+                <ui:ScrollView class="tf-panel__body">
+                    <ui:Label name="tf-attribution-text" class="tf-label tf-attribution__text" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

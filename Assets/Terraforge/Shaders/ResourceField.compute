@@ -1,0 +1,38 @@
+// TERRAFORGE T3.6 — SIMULATED resource field generator (PLAN.md §3.8). Run once per seed; no per-frame work.
+#pragma kernel CSGenerate
+#pragma kernel CSSample
+#include "ResourceFieldNoise.hlsl"
+
+uint _TF_Seed;
+uint _TF_ColumnCount;
+uint _TF_Layers;
+float _TF_LayerStep;
+float _TF_Threshold;
+StructuredBuffer<float3> _TF_Columns;      // (x, surface height, z) local metres; height NaN = no data
+AppendStructuredBuffer<float4> _TF_Points; // (x, y raw, z, value)
+
+[numthreads(64, 1, 1)]
+void CSGenerate(uint3 id : SV_DispatchThreadID)
+{
+    uint total = _TF_ColumnCount * _TF_Layers;
+    if (id.x >= total) return;
+    uint col = id.x / _TF_Layers;
+    uint k = id.x - col * _TF_Layers;
+    float3 c = _TF_Columns[col];
+    if (!(c.y == c.y)) return; // NaN surface (NoData)
+    float3 p = float3(c.x, c.y - ((float)k + 0.5) * _TF_LayerStep, c.z);
+    float v = TF_ResourceField(_TF_Seed, p);
+    if (v > _TF_Threshold) _TF_Points.Append(float4(p, v));
+}
+
+// Test kernel: evaluates the field at given points (EditMode test compares with the CPU reference).
+StructuredBuffer<float3> _TF_SampleIn;
+RWStructuredBuffer<float> _TF_SampleOut;
+uint _TF_SampleCount;
+
+[numthreads(64, 1, 1)]
+void CSSample(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _TF_SampleCount) return;
+    _TF_SampleOut[id.x] = TF_ResourceField(_TF_Seed, _TF_SampleIn[id.x]);
+}

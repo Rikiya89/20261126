@@ -1,0 +1,144 @@
+{
+ "source": "GSJ Seamless Digital Geological Map of Japan V2 (1:200,000), original edition",
+ "url_template": "https://gbank.gsj.jp/seamless/v2/api/1.3.1/tiles/{z}/{y}/{x}.png?layer=g&type=original",
+ "legend_url": "https://gbank.gsj.jp/seamless/v2/api/1.3.1/legend.json",
+ "zoom": 13,
+ "width": 1748,
+ "height": 1215,
+ "pixel_origin_x": 1856096,
+ "pixel_origin_y": 827468,
+ "dem_cells_per_pixel": 2,
+ "format": "uint8 class index, row-major, row 0 = north; 255 = no geology polygon",
+ "no_polygon_index": 255,
+ "no_polygon_cells": 27539,
+ "tiles": 48,
+ "spot_checks_passed": 12,
+ "classes": [
+  {
+   "index": 0,
+   "symbol": "N12-221_vbs_o_N2",
+   "rgb": "00e100",
+   "lithology_en": "basalt oceanic late early to middle Miocene accretionary complex",
+   "lithology_ja": "玄武岩 海洋 前期中新世後期-中期中新世付加体",
+   "age_en": "Cenozoic Neogene Miocene late Burdigalian - late Serravallian",
+   "group_en": "Accretionary complexes",
+   "cells": 20185
+  },
+  {
+   "index": 1,
+   "symbol": "H_vbs_al",
+   "rgb": "70658f",
+   "lithology_en": "basalt lava & pyroclastic rocks",
+   "lithology_ja": "玄武岩 溶岩・火砕岩",
+   "age_en": "Cenozoic Quaternary Holocene",
+   "group_en": "Igneous rocks",
+   "cells": 1456804
+  },
+  {
+   "index": 2,
+   "symbol": "Q3_vbs_al",
+   "rgb": "76739d",
+   "lithology_en": "basalt lava & pyroclastic rocks",
+   "lithology_ja": "玄武岩 溶岩・火砕岩",
+   "age_en": "Cenozoic Quaternary Late Pleistocene",
+   "group_en": "Igneous rocks",
+   "cells": 13965
+  },
+  {
+   "index": 3,
+   "symbol": "N12-221_som_N2",
+   "rgb": "a9dbd8",
+   "lithology_en": "marine mudstone late early to middle Miocene accretionary complex",
+   "lithology_ja": "海成層 泥岩 前期中新世後期-中期中新世付加体",
+   "age_en": "Cenozoic Neogene Miocene late Burdigalian - late Serravallian",
+   "group_en": "Accretionary complexes",
+   "cells": 2174
+  },
+  {
+   "index": 4,
+   "symbol": "Q3_vis_al",
+   "rgb": "d07100",
+   "lithology_en": "andesite & basaltic andesite lava & pyroclastic rocks",
+   "lithology_ja": "安山岩・玄武岩質安山岩 溶岩・火砕岩",
+   "age_en": "Cenozoic Quaternary Late Pleistocene",
+   "group_en": "Igneous rocks",
+   "cells": 8689
+  },
+  {
+   "index": 5,
+   "symbol": "Q33-H_sfd",
+   "rgb": "dcf0c8",
+   "lithology_en": "fan or talus deposits",
+   "lithology_ja": "扇状地・崖錐堆積物",
+   "age_en": "Cenozoic Quaternary late Late Pleistocene - Holocene",
+   "group_en": "Sedimentary rocks",
+   "cells": 7662
+  },
+  {
+   "index": 6,
+   "symbol": "Q3_v_ad",
+   "rgb": "e6f0c8",
+   "lithology_en": "volcanic rocks debris avalanche deposits",
+   "lithology_ja": "火山岩 岩屑なだれ堆積物",
+   "age_en": "Cenozoic Quaternary Late Pleistocene",
+   "group_en": "Igneous rocks",
+   "cells": 2494
+  },
+  {
+   "index": 7,
+   "symbol": "H_v_ad",
+   "rgb": "e6f5dc",
+   "lithology_en": "volcanic rocks debris avalanche deposits",
+   "lithology_ja": "火山岩 岩屑なだれ堆積物",
+   "age_en": "Cenozoic Quaternary Holocene",
+   "group_en": "Igneous rocks",
+   "cells": 200309
+  },
+  {
+   "index": 8,
+   "symbol": "H_sad",
+   "rgb": "e6ffff",
+   "lithology_en": "valley floor, intermountain basin, river &  coastal plain deposits",
+   "lithology_ja": "谷底平野・山間盆地・河川・海岸平野堆積物",
+   "age_en": "Cenozoic Quaternary Holocene",
+   "group_en": "Sedimentary rocks",
+   "cells": 15669
+  },
+  {
+   "index": 9,
+   "symbol": "N3_pim_a",
+   "rgb": "fe3f43",
+   "lithology_en": "mssive granodiolite & tonalite island arc & continental",
+   "lithology_ja": "花崗閃緑岩・トーナル岩 塊状 島弧・大陸",
+   "age_en": "Cenozoic Neogene Miocene Messinian - Pliocene",
+   "group_en": "Igneous rocks",
+   "cells": 241
+  },
+  {
+   "index": 10,
+   "symbol": "Q12-H_se",
+   "rgb": "ffe6ff",
+   "lithology_en": "aeolian volcanic ash soil",
+   "lithology_ja": "風成火山灰",
+   "age_en": "Cenozoic Quaternary Pleistocene Calabrian - Holocene",
+   "group_en": "Sedimentary rocks",
+   "cells": 211748
+  },
+  {
+   "index": 11,
+   "symbol": "Q1-H_v_af",
+   "rgb": "fffadc",
+   "lithology_en": "volcanic rocks volcanic fan deposits",
+   "lithology_ja": "火山岩 火山麓扇状地堆積物",
+   "age_en": "Cenozoic Quaternary Pleistocene Gelasian - Holocene",
+   "group_en": "Igneous rocks",
+   "cells": 156341
+  }
+ ],
+ "license": "Japanese Government Standard Terms of Use v2.0 (政府標準利用規約 第2.0版準拠; compatible with CC BY 4.0)",
+ "attribution_ja": "産総研地質調査総合センター, 20万分の1日本シームレス地質図V2, オリジナル版, https://gbank.gsj.jp/seamless/",
+ "attribution_en": "Geological Survey of Japan, AIST, Seamless digital geological map of Japan V2 1:200,000, Original edition. https://gbank.gsj.jp/seamless/",
+ "edit_notice": "Edited by TERRAFORGE: z13 raster tiles cropped to the DEM bbox and recoded to class indices by exact legend colour (Tools/fetch_gsj_geology.py). Not produced or endorsed by GSJ/AIST.",
+ "accessed_utc": "2026-11-26T07:33:11Z",
+ "sha256": "32424c7a4c7a717e35bc05befce8495f4d20281a188c1cc27ba2ac9cdffcac00"
+}

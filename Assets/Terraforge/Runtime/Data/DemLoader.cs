@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Unity.Collections;
 using UnityEngine;
 
 namespace Terraforge.Data
 {
-    /// <summary>Reads the stored dataset (PLAN.md §1). Synchronous here; the async path is added in T1.1.</summary>
+    /// <summary>Reads the stored dataset (PLAN.md §1). <see cref="LoadAsync"/> runs the read on a worker thread (T1.1).</summary>
     public static class DemLoader
     {
         public const string DatasetFolder = "Terraforge";
@@ -52,6 +54,31 @@ namespace Terraforge.Data
             }
             return new DemRaster(meta.width, meta.height, meta.pixel_origin_x, meta.pixel_origin_y,
                                  heights, meta.nodata_value, allocator);
+        }
+
+        /// <summary>
+        /// Loads metadata and raster on a thread-pool thread. Resolve <paramref name="directory"/> on the main thread
+        /// (e.g. <see cref="DefaultDirectory"/>) before calling. The caller owns and must dispose the result.
+        /// Never resumes on the Unity synchronization context, so blocking on the task cannot deadlock.
+        /// </summary>
+        public static Task<DemDataset> LoadAsync(string directory, CancellationToken ct = default)
+        {
+            if (string.IsNullOrEmpty(directory)) throw new ArgumentException("directory is required", nameof(directory));
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                DemRaster raster = Load(directory, Allocator.Persistent, out DatasetMetadata meta);
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    return new DemDataset(raster, meta);
+                }
+                catch
+                {
+                    raster.Dispose();
+                    throw;
+                }
+            }, ct);
         }
     }
 }

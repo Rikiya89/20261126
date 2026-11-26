@@ -2,7 +2,8 @@
     "name": "Terraforge.Editor",
     "rootNamespace": "Terraforge.Editor",
     "references": [
-        "Terraforge.Runtime"
+        "Terraforge.Runtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

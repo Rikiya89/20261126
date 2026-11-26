@@ -3,9 +3,11 @@
     "rootNamespace": "Terraforge.Tests",
     "references": [
         "Terraforge.Runtime",
+        "Terraforge.Editor",
         "Unity.Collections",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

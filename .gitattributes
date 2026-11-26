@@ -172,3 +172,6 @@ LightingData.asset     binary
 
 # TERRAFORGE dataset (PLAN.md §1)
 Assets/StreamingAssets/Terraforge/*.raw filter=lfs diff=lfs merge=lfs -text
+
+# TERRAFORGE extra datasets (T3.4/T3.5)
+Assets/StreamingAssets/TerraforgeExtra/*.raw filter=lfs diff=lfs merge=lfs -text
