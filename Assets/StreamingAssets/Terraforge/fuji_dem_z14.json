@@ -1,0 +1,34 @@
+{
+  "source": "GSI 標高タイル dem_png (基盤地図情報数値標高モデル DEM10B), zoom 14",
+  "url_template": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/{z}/{x}/{y}.png",
+  "zoom": 14,
+  "width": 3496,
+  "height": 2430,
+  "pixel_origin_x": 3712192,
+  "pixel_origin_y": 1654936,
+  "bbox_requested": {
+    "lat_min": 35.28,
+    "lat_max": 35.45,
+    "lon_min": 138.62,
+    "lon_max": 138.92
+  },
+  "bbox_actual": {
+    "lat_min": 35.27995919866725,
+    "lat_max": 35.450042885191735,
+    "lon_min": 138.6199951171875,
+    "lon_max": 138.92005920410156
+  },
+  "elevation_min": 377.1600036621094,
+  "elevation_max": 3774.0400390625,
+  "nodata_count": 0,
+  "nodata_value": -9999.0,
+  "missing_tiles": 0,
+  "mean_dx_m": 7.800368300197339,
+  "mean_dy_m": 7.7655643491062225,
+  "format": "float32 little-endian, row-major, row 0 = north",
+  "crs": "EPSG:3857 pixel grid (not reprojected); JGD2011 treated as WGS84",
+  "sha256": "b212c861297668865e2c97e8a3be7561b029e2139bbf1724292cfa3c1ed76f76",
+  "license": "国土地理院コンテンツ利用規約 (GSI Content Terms of Use; Public Data License v1.0 / PDL1.0)",
+  "attribution": "出典：国土地理院 標高タイル（地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成）",
+  "accessed_utc": "2026-11-26T04:08:24Z"
+}
