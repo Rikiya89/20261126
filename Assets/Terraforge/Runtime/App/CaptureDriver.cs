@@ -112,9 +112,9 @@ namespace Terraforge.App
         }
 
         // Showcase state: select the summit; profile from the western flank across the summit to Lake Yamanaka.
-        static readonly GeoPoint Summit = new GeoPoint(35.3606, 138.7275);
-        static readonly GeoPoint ProfileA = new GeoPoint(35.352, 138.655);
-        static readonly GeoPoint ProfileB = new GeoPoint(35.415, 138.865);
+        internal static readonly GeoPoint Summit = new GeoPoint(35.3606, 138.7275);
+        internal static readonly GeoPoint ProfileA = new GeoPoint(35.352, 138.655);
+        internal static readonly GeoPoint ProfileB = new GeoPoint(35.415, 138.865);
 
         IEnumerator Start()
         {
@@ -152,7 +152,7 @@ namespace Terraforge.App
             app.EffectsFrozen = true;
             app.ScanPhase = app.PulsePhase = 1f;
             float tl = Time.realtimeSinceStartup;
-            while (!ContourJobsIdle(app) && Time.realtimeSinceStartup - tl < 30f) yield return null;
+            while (app.ContourJobsPending && Time.realtimeSinceStartup - tl < 30f) yield return null;
             for (int i = 0; i < 30; i++) yield return null;
 
             // Probe: the UI must not swallow viewport input, and panels must be pickable.
@@ -230,9 +230,7 @@ namespace Terraforge.App
             Done(pickOk && written == Sizes.Length * (Rendering.RenderModes.Count + Extras.Length) ? 0 : 1);
         }
 
-        static bool ContourJobsIdle(TerraforgeApp app) => app.ContourLabels.Count > 0;
-
-        static Texture2D Composite(RenderTexture scene, RenderTexture ui)
+        internal static Texture2D Composite(RenderTexture scene, RenderTexture ui)
         {
             Texture2D a = Read(scene), b = Read(ui);
             Color32[] pa = a.GetPixels32(), pb = b.GetPixels32();
@@ -250,7 +248,7 @@ namespace Terraforge.App
             return a;
         }
 
-        static Texture2D Read(RenderTexture rt)
+        internal static Texture2D Read(RenderTexture rt)
         {
             RenderTexture prev = RenderTexture.active;
             RenderTexture.active = rt;

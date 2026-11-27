@@ -29,3 +29,5 @@
 - 2026-11-26 · T4.1/T4.2 · [x] README.md written; ATTRIBUTION.md complete (GSI, GSJ, OSM, synthetic note, fonts) · README.md, ATTRIBUTION.md
 - 2026-11-26 · T4.3 · [x] REPORT.md from fresh check.sh (PASS editmode n=129, all §8 IDs PASS) and fresh bench.sh (defaults + all layers; fixed runInBackground hang) · REPORT.md, Runtime/App/BenchmarkDriver.cs, Tools/bench.sh
 - 2026-11-26 · review · copied verification artefacts to Docs/verification/, LFS pattern for TerraforgeExtra/*.raw, REPORT wording corrected, attribution + 2560 extras checked · REPORT.md, .gitattributes, Docs/verification/*
+- 2026-11-27 · T5.1 · [x] ReelTimeline.cs + ReelTests R1–R3; check.sh PASS editmode n=132, PASS data, exit 0 · Runtime/App/ReelTimeline.cs, Tests/EditMode/ReelTests.cs
+- 2026-11-27 · T5.2–T5.6 · [x] batched (user asked to run until the goal): reel.sh PASS (1080×1920, 30/1 fps, 300 frames, h264 yuv420p, 10.0 s, 4.8 MB), cover + check sheet; final check.sh PASS editmode n=132, PASS data, 0 FAIL; fixed panel text baseline and cover bg seam · Runtime/App/{ReelDriver,CaptureDriver}.cs, Editor/CaptureTool.cs, Tools/{reel.sh,reel_panel.py}, README.md, Docs/reel/*

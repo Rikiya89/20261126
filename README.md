@@ -51,6 +51,7 @@ Batch tools (close the Editor first, since Unity locks the project):
 | `bash Tools/check.sh` | Batchmode compile, all EditMode tests (one `PASS`/`FAIL` line each), and a DEM sha256 check. Exits non-zero on any failure. |
 | `bash Tools/capture.sh` | Play-mode captures of every render mode and every Phase 3 layer at 1920×1080 and 2560×1440 → `Docs/screenshots/` |
 | `bash Tools/bench.sh` | Builds a development Standalone player and runs a 20 s scripted orbit at 1920×1080 (vSync off), first with defaults and then with every Phase 3 layer on. Writes `Logs/bench.json` and `Logs/bench_layers.json`. |
+| `bash Tools/reel.sh` | Instagram Reel (see [Reel](#reel)) → `Docs/reel/terraforge_reel.mp4`, a cover PNG and a contact sheet. Needs `ffmpeg` and Pillow. |
 
 ## Controls
 
@@ -70,6 +71,17 @@ Batch tools (close the Editor first, since Unity locks the project):
 
 The UI follows one rule: every visible control works. `ControlRegistry` hides any control without a handler, and test U1 enforces this.
 
+## Reel
+
+`bash Tools/reel.sh` builds a loopable 10 s vertical Reel (1080×1920, 30 fps, 300 frames, H.264 `yuv420p`, no audio):
+
+- **Top (16:9):** the running app with its UI. `ReelDriver` renders 300 frames in batchmode, snapping the camera to a scripted pose each frame (`ReelTimeline`: ±12° yaw, ±3° pitch, ±6 % distance, plus a sweeping profile cursor), so the output is deterministic.
+- **Bottom:** the core algorithm behind the current render mode, typed out with its key lines highlighted. Drawn with Pillow by `Tools/reel_panel.py`. The snippets are excerpts of this repository's own code (the GSI tile decode, the Horn 3×3 kernel, the aspect `atan2`, and the terrain shader's height intervals for contours).
+- **Four 2.5 s segments:** Elevation → Slope → Aspect → Contours. The loop point is a mode cut like any other.
+- **Cover:** frame 120 with the hook "REAL TERRAIN / MATH" (`--cover` mode of `reel_panel.py`).
+
+Intermediates go to `Logs/reel/` (git-ignored). Outputs: `Docs/reel/terraforge_reel.mp4`, `terraforge_reel_cover.png`, `check_sheet.png`. Spec: PLAN.md §11.
+
 ## Architecture
 
 ```
@@ -83,7 +95,7 @@ Assets/Terraforge/
   UI/        Terraforge.uxml / .uss / PanelSettings (Scale With Screen Size, 1920×1080, match 0.5)
   Editor/    SceneBuilder · CaptureTool · BenchmarkBuild
   Tests/EditMode/   all verification tests (Reference/ = protected georeference tests G1–G4)
-Tools/       fetch_gsi_dem.py · fetch_osm.py · fetch_gsj_geology.py · check.sh · capture.sh · bench.sh
+Tools/       fetch_gsi_dem.py · fetch_osm.py · fetch_gsj_geology.py · check.sh · capture.sh · bench.sh · reel.sh · reel_panel.py
 ```
 
 Data flows one way. DemLoader feeds GridSpacing, which feeds DerivativesJob, which feeds SectorStats and Suitability. These run once at load, and parameter changes reschedule jobs. The results are cached in NativeArrays and uploaded once as R16F/RG16F/R8 textures. AppState is the single state store, and the UI presenters only react to its change events.

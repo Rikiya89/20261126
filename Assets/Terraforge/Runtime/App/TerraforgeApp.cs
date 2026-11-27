@@ -179,12 +179,15 @@ namespace Terraforge.App
             _infraLines = new LineLayer("TF_Infrastructure", t, _lineMaterial, Color.white);
             try
             {
-                Infrastructure = await Task.Run(() => InfrastructureData.Load(), ct);
+                InfrastructureData infrastructure = await Task.Run(() => InfrastructureData.Load(), ct);
+                ct.ThrowIfCancellationRequested();
+                Infrastructure = infrastructure;
                 BuildInfrastructure();
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
             {
+                ct.ThrowIfCancellationRequested();
                 Infrastructure = null;
                 InfrastructureError = e.Message;
                 Debug.LogWarning($"TERRAFORGE: infrastructure layer unavailable ({e.Message}); showing NO DATA");
@@ -192,12 +195,15 @@ namespace Terraforge.App
 
             try
             {
-                Geology = await Task.Run(() => GeologyData.Load(), ct);
+                GeologyData geology = await Task.Run(() => GeologyData.Load(), ct);
+                ct.ThrowIfCancellationRequested();
+                Geology = geology;
                 _geologyTex = Geology.CreateTexture();
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
             {
+                ct.ThrowIfCancellationRequested();
                 Geology = null;
                 GeologyError = e.Message;
                 Debug.LogWarning($"TERRAFORGE: geology layer unavailable ({e.Message}); showing NO DATA");
@@ -491,6 +497,8 @@ namespace Terraforge.App
 
         /// <summary>True while the selected-elevation contour is being re-extracted.</summary>
         public bool SelectedContourPending => _selJob != null;
+
+        internal bool ContourJobsPending => SelectedContourPending || _majorJob != null;
 
         public bool SuitabilityReady => _suitApplied && Suitability != null && !Suitability.IsRunning;
 

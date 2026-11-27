@@ -24,7 +24,9 @@ namespace Terraforge.Editor
     {
         const string KeyOut = "TF_CAPTURE_OUT";
         const string KeyStart = "TF_CAPTURE_START";
+        const string KeyKind = "TF_CAPTURE_KIND";
         const double TimeoutSeconds = 400;
+        const double ReelTimeoutSeconds = 900;
         static double _lastBeat;
 
         static CaptureTool()
@@ -46,14 +48,31 @@ namespace Terraforge.Editor
             EditorApplication.EnterPlaymode();
         }
 
+        /// <summary>T5.2: batchmode reel recorder → Logs/reel/game/game_0000.png … (PLAN.md §11.4). Run: Tools/reel.sh</summary>
+        public static void ReelFromCommandLine()
+        {
+            string outDir = Path.GetFullPath("Logs/reel/game");
+            Directory.CreateDirectory(outDir);
+            foreach (string f in Directory.GetFiles(outDir, "*.png")) File.Delete(f);
+            SessionState.SetString(KeyOut, outDir);
+            SessionState.SetString(KeyKind, "reel");
+            SessionState.SetString(KeyStart, DateTime.UtcNow.Ticks.ToString());
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            EditorApplication.playModeStateChanged += OnPlayMode;
+            EditorApplication.update += Watchdog;
+            EditorApplication.EnterPlaymode();
+        }
+
         static void OnPlayMode(PlayModeStateChange s)
         {
             Debug.Log($"TERRAFORGE capture: play mode state {s}");
             if (s != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
-                var go = new GameObject("TF_CaptureDriver");
-                go.AddComponent<CaptureDriver>().OutDir = SessionState.GetString(KeyOut, "Docs/screenshots");
+                bool reel = SessionState.GetString(KeyKind, "") == "reel";
+                var go = new GameObject(reel ? "TF_ReelDriver" : "TF_CaptureDriver");
+                if (reel) go.AddComponent<ReelDriver>().OutDir = SessionState.GetString(KeyOut, "Logs/reel/game");
+                else go.AddComponent<CaptureDriver>().OutDir = SessionState.GetString(KeyOut, "Docs/screenshots");
             }
             catch (Exception e)
             {
@@ -75,7 +94,7 @@ namespace Terraforge.Editor
                 return;
             }
             if (long.TryParse(SessionState.GetString(KeyStart, "0"), out long t0) &&
-                (DateTime.UtcNow - new DateTime(t0, DateTimeKind.Utc)).TotalSeconds > TimeoutSeconds)
+                (DateTime.UtcNow - new DateTime(t0, DateTimeKind.Utc)).TotalSeconds > (SessionState.GetString(KeyKind, "") == "reel" ? ReelTimeoutSeconds : TimeoutSeconds))
             {
                 Debug.LogError("TERRAFORGE capture: timeout");
                 Finish(1);
@@ -87,6 +106,7 @@ namespace Terraforge.Editor
             EditorApplication.update -= Watchdog;
             SessionState.EraseString(KeyOut);
             SessionState.EraseString(KeyStart);
+            SessionState.EraseString(KeyKind);
             Debug.Log($"TERRAFORGE capture: exit {code}");
             EditorApplication.Exit(code);
         }

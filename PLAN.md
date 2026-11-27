@@ -643,6 +643,22 @@ Values update when the selection changes. Each value carries its provenance tag 
     - the capture summary;
     - known limitations and UNVERIFIED items.
 
+### Phase 5 — Instagram Reel (attended run)
+> Planned by: opus-5-5 at effort medium on 2026-11-27. Implement with Sonnet 5 at default effort. Spec: **§11**. §10 rules apply.
+
+- [x] **T5.1** `Runtime/App/ReelTimeline.cs` (pure static, §11.3) + `Tests/EditMode/ReelTests.cs` with **R1–R3** (§11.7). Learning-mode contribution: write the class with `Pose(...)` as `throw new NotImplementedException()` plus a TODO, ask the user to write the body (5–8 lines). If the user delegates, transcribe §11.3 verbatim. Check: `bash Tools/check.sh` → PASS R1–R3, all prior tests still PASS.
+  - Evidence: check.sh → `PASS R1_Segments_LocalFrames_AndModeOrder`, `PASS R2_LoopSeam_StepEqualsRegularStep_InMagnitude`, `PASS R3_Ranges_OverAllFrames`, `PASS editmode n=132` (129 + 3), `PASS data`, exit 0. `Pose` was transcribed from §11.3 by the executor after the user delegated it (raw yaw, no 360° wrap).
+- [x] **T5.2** Unity frame recorder (§11.4): make `CaptureDriver.Composite`, `Read`, `ContourJobsIdle`, `Summit`, `ProfileA`, `ProfileB` `internal`; add `Runtime/App/ReelDriver.cs`; add `CaptureTool.ReelFromCommandLine()` + the `TF_CAPTURE_KIND` switch. Run it once by hand (the batchmode command in §11.6, step 2). Check: exactly 300 files `Logs/reel/game/game_0000.png … game_0299.png`, each 1920×1080; frames 0/75/150/225 show ELEVATION / SLOPE / ASPECT / CONTOURS, with the matching left-panel button highlighted. `check.sh` still PASS. The 900 s reel timeout is an estimate. If it fires, raise it based on the `frame f/300` log rate, and record the new value under Deviations.
+  - Evidence: reel.sh → 300 files `Logs/reel/game/game_0000…0299.png`, each 1920×1080. The top-bar MODE readout on frames 0 / 75 / 150 / 225 reads ELEVATION / SLOPE / ASPECT / CONTOURS. Consecutive frames never identical (0 of 299), no near-black frames, mean abs step 0.6–4.8 within a segment vs 15–27 at the three mode cuts. `CaptureDriver` helpers made `internal` and `CaptureTool` gained `ReelFromCommandLine` (+ 900 s watchdog).
+- [x] **T5.3** `Tools/reel_panel.py` (§11.5) → 300 files `Logs/reel/panel/panel_0000.png …`, each 1080×1920 RGB. Check: open panel_0060 (segment 0, typed, key lines highlighted) and panel_0010 (half-typed with cursor), then compare them against the §11.2 layout.
+  - Evidence: `python3 Tools/reel_panel.py --out …` → `PASS panel n=300`. Frame 60 (segment 0) shows typed code with lines 3–4 highlighted, and frame 10 shows a half-typed block with the cursor. A first render had x-height tokens (`cc`, `a`, `g`, `r`) riding high because the `lt` anchor uses each string's own glyph box. Fixed by drawing every string from a fixed baseline (`T()` helper), then re-checked at full resolution.
+- [x] **T5.4** `Tools/reel.sh` (§11.6): Unity → Pillow → ffmpeg → ffprobe. Check: prints `PASS reel`; `Docs/reel/terraforge_reel.mp4` has 1080×1920, 30/1 fps, 300 frames, h264 yuv420p. `Docs/reel/terraforge_reel_cover.png` exists.
+  - Evidence: `bash Tools/reel.sh` → `PASS codec_name=h264`, `PASS width=1080`, `PASS height=1920`, `PASS r_frame_rate=30/1`, `PASS nb_read_frames=300`, `PASS pix_fmt=yuv420p`, `PASS cover`, `PASS reel`, exit 0. Duration 10.000 s, 4.8 MB. `Docs/reel/terraforge_reel_cover.png` exists.
+- [x] **T5.5** Visual review (human in the loop): `ffmpeg` contact sheet of frames 0, 37, 74, 75, 150, 225, 299 → `Docs/reel/check_sheet.png` (§11.6 step 6). Show it to the user and apply their fixes. Add a "Reel" section to README.md (how to run `Tools/reel.sh`, what's in the video, where the output lands).
+  - Evidence: `Docs/reel/check_sheet.png` (frames 0, 37, 74, 75, 150, 225, 299) reviewed: segment cuts land on the same frame in both halves, modes in order. Loop seam 299→0 is a mode cut (mean abs diff 10.7, vs 14.9–27.4 at the other cuts). One fix from review: the cover's panel blank used exact `#111214`, but h264 decodes the background as (15,17,18), leaving a faint box, so `--cover` now samples the background from the frame (edge steps 0 on all four sides). README gained a "Reel" section.
+- [x] **T5.6** Final verification: fresh `bash Tools/check.sh` (PASS, n = previous 129 + R1–R3) and fresh `bash Tools/reel.sh` (PASS reel). Append the evidence under each task and one line to progress.md.
+  - Evidence: fresh `check.sh` → `PASS compile`, `PASS R1…`, `PASS R2…`, `PASS R3…`, `PASS editmode n=132` (129 + 3), `PASS data`, 0 FAIL lines, exit 0. Fresh `reel.sh` → `PASS reel`, exit 0.
+
 ---
 
 ## 8. Verification Matrix — expected values are fixed
@@ -692,6 +708,225 @@ Global globe or streaming terrain, 3D Tiles, WebGL builds, real mineral predicti
 6. Never claim GPU, visual or performance results without the artefact. Use UNVERIFIED / UNMEASURED instead.
 7. Close the Unity Editor before running batchmode. If the project is locked, report it and stop; don't kill processes.
 8. Don't end a turn with a summary or an offer to continue while unchecked tasks remain in the current phase.
+
+---
+
+## 11. Reel Specification (Phase 5)
+
+### 11.1 Goal and fixed decisions
+A loopable 10 s vertical Instagram Reel. The **top** shows the real app running at 16:9 (UI panels plus terrain), switching through four render modes while the camera sways and the profile cursor sweeps. The **bottom** shows the core algorithm behind the current mode as code, typed in sync with the mode switch.
+
+| Item | Decision |
+|---|---|
+| Output | `Docs/reel/terraforge_reel.mp4`: 1080×1920, 30 fps, 300 frames (10.0 s), H.264 `libx264 -preset slow -crf 18`, `yuv420p`, `+faststart`, no audio. The `*.mp4` LFS rule in .gitattributes already covers it. |
+| Cover | `Docs/reel/terraforge_reel_cover.png`: frame 120 of the final video with the hook band from §11.5 (`--cover`) drawn over the code panel. The hook text is **"REAL TERRAIN / MATH"** (3 words, lower third, readable at 200 px wide), following the output-pipeline Hook Cover Rules. |
+| Series label | `STUDY+`, on every frame and on the cover (§11.2). |
+| Intermediates | `Logs/reel/game/game_%04d.png` (1920×1080, Unity) and `Logs/reel/panel/panel_%04d.png` (1080×1920, Pillow). `Logs/` is git-ignored. |
+| Top clip source | Normal app mode (panels visible, **not** presentation mode). Rendered at 1920×1080 and downscaled in ffmpeg to 1080×608 (Lanczos). Small UI text at 0.5625× is accepted; the reel reads as "the app", and the bottom panel carries the explanation. |
+| Bottom panel source | Python + Pillow, using the project fonts. It is not rendered in Unity. |
+| Segments | 4 × 75 frames (2.5 s): `[ELEVATION, SLOPE, ASPECT, CONTOURS]`. A hard cut in both halves on the same frame. The loop seam (299 → 0) is the same kind of cut, so the loop is invisible. |
+| Palette | §5 only: Carbon `#111214`, Graphite `#282B2D`, Graphite-2 `#1C1E20`, Off White `#E8E8DF`, Yellow `#E2F52B`. Orange is **not** used (no SIMULATED content in the reel). |
+| Fonts | `Assets/Terraforge/Fonts/BarlowCondensed/BarlowCondensed-SemiBold.ttf` (headings) and `Assets/Terraforge/Fonts/JetBrainsMono/JetBrainsMono-Variable.ttf` (everything else; call `set_variation_by_name("Regular")`, and if that raises, `set_variation_by_axes([400])`). |
+| Constants shared by C# and Python | `FPS = 30`, `FRAMES = 300`, `SEG = 75`. They are duplicated by hand; `reel.sh` asserts both frame counts are 300. |
+
+### 11.2 Canvas layout (1080×1920, y down, px)
+IG overlay zones are kept clear: the top ~110 px holds the IG nav, the bottom ~320 px holds the caption, and x > 960 below y 1100 holds the buttons.
+
+| Element | Geometry | Style |
+|---|---|---|
+| Background | full canvas | `#111214` |
+| Title "TERRAFORGE" | left x 60, top y 118 | Barlow 72 px, `#E8E8DF` |
+| Subtitle "MT. FUJI · REAL GSI DEM · UNITY 6 URP · BURST" | x 60, top y 206 | Mono 22 px, `#E8E8DF` at 60 % (blend onto bg → `#94958F`) |
+| Series pill "STUDY+" | Text Mono 20 px `#E2F52B`, with padding 14 px horizontal and 7 px vertical. Box right edge at x 1020, vertically centred on y 154. | 1 px `#E2F52B` border, square corners (§5), no fill |
+| Clip window | x 0–1080, y 280–888 (1080×608) | left `#111214` in the panel PNG; ffmpeg overlays the clip at (0, 280) |
+| Divider lines | y 279 and y 888, full width, 1 px | `#282B2D` |
+| Mode label, e.g. "02 / SLOPE" | x 60, top y 916 | Barlow 60 px, `#E2F52B` |
+| Mode subline, e.g. "HORN 3×3 GRADIENT" | x 60, top y 990 | Mono 22 px, `#94958F` |
+| Progress bar | y 1028–1032; 4 cells, each 231 px wide, 12 px gaps, starting at x 60 (60 + 4·231 + 3·12 = 1020) | done = `#5E5F5B`, active = `#282B2D` background with `#E2F52B` fill of width `round(231·(k+1)/75)`, future = `#282B2D` |
+| Code panel | x 60–1020, y 1060–1584 | fill `#1C1E20`, 1 px border `#282B2D` |
+| Panel header strip | x 61–1019, y 1061–1104 | fill `#282B2D`; file ref at x 84, top y 1072, Mono 20 px `#B9BAB2`; language tag ("C#" or "PY") right-aligned to x 996, same font, `#E8E8DF` |
+| Code lines | first line top y 1128, line height 36, left x 84 | Mono 25 px (advance 15 px → 56 chars max = 840 px, ends at x 924) |
+| Footer "SOURCE: GSI TILES · GEOSPATIAL INFORMATION AUTHORITY OF JAPAN" | x 60, top y 1606 | Mono 18 px, `#6E716F` |
+
+Segment table:
+
+| s | mode | label | subline | file ref | lang | key lines |
+|---|---|---|---|---|---|---|
+| 0 | Elevation | `01 / ELEVATION` | `GSI TILE DECODE → METRES` | `Tools/fetch_gsi_dem.py:101–103` | PY | {3, 4} |
+| 1 | Slope | `02 / SLOPE` | `HORN 3×3 GRADIENT` | `Analysis/DerivativesJob.cs:55–57` | C# | {8, 9} |
+| 2 | Aspect | `03 / ASPECT` | `DOWNSLOPE AZIMUTH` | `Analysis/DerivativesJob.cs:59–65` | C# | {4} |
+| 3 | Contours | `04 / CONTOURS` | `SHADER HEIGHT INTERVALS` | `Shaders/TerraforgeTerrain.shader:143–148` | HLSL | {2, 3, 7, 8} |
+
+Source excerpts reflowed to ≤ 56 chars, with explanatory comments and line indices:
+
+Segment 0
+```
+0 # dem_png pixel → elevation (m), §1 decoding
+1 x = (rgb[..., 0] << 16) + (rgb[..., 1] << 8) \
+2     + rgb[..., 2]
+3 h = np.where(x < (1 << 23), 0.01 * x,
+4              0.01 * (x - (1 << 24)))
+5 h[x == (1 << 23)] = np.nan          # NoData
+6
+7 # 3496 × 2430 px · 377.16 – 3774.04 m
+```
+Segment 1
+```
+0 // Horn (1981) 3×3 window, metres per cell
+1 //   a  b  cc
+2 //   d  ·  f
+3 //   g  h  i
+4 double dzdx = ((cc + 2 * f + i) - (a + 2 * d + g))
+5               / (8 * Dx[r]);
+6 double dzdy = ((a + 2 * b + cc) - (g + 2 * h + i))
+7               / (8 * Dy[r]);
+8 double slope = math.degrees(math.atan(math.sqrt(
+9     dzdx * dzdx + dzdy * dzdy)));
+```
+Segment 2
+```
+0 // downslope azimuth, ° clockwise from north
+1 double aspect = FlatAspect;        // −1 → flat
+2 if (slope >= FlatThresholdDeg)     // 1.0°
+3 {
+4     aspect = math.degrees(math.atan2(-dzdx, -dzdy));
+5     if (aspect < 0) aspect += 360.0;
+6     if (aspect >= 360.0) aspect -= 360.0;
+7 }
+```
+Segment 3
+```
+0 // h is raw height; lines mark integer levels
+1 float interval = max(_TF_Contour.x, 1e-3);
+2 float vMinor = h / interval;
+3 float fwMinor = fwidth(vMinor);
+4 float minor = TF_LineFw(vMinor, fwMinor, 0.75)
+5     * _TF_Contour.z * minorScale
+6     * saturate(2.0 - fwMinor * 4.0);
+7 float major = TF_Line(
+8     h / (interval * max(_TF_Contour.y, 1.0)), 1.5)
+9     * _TF_Contour.w;
+10 return max(minor, major);
+```
+The script asserts `max(len(line)) ≤ 56` and `lines ≤ 12` for every snippet.
+
+### 11.3 Timeline math — `ReelTimeline` (namespace `Terraforge.App`)
+Frame `f ∈ [0, 300)`; any input frame is first wrapped as `fw = ((f % 300) + 300) % 300`.
+
+- `U(f) = fw / 300` → u ∈ [0, 1). Frame 300 ≡ frame 0.
+- `Segment(f) = fw / 75` (integer division) → 0..3. `LocalFrame(f) = fw % 75` → 0..74.
+- `Modes = { Elevation, Slope, Aspect, Contours }` (`Terraforge.Rendering.RenderMode`).
+
+Camera pose around the home pose (y₀, p₀, d₀ = the rig's `Yaw`, `Pitch`, `Distance` after `ResetView(); SnapToTarget();`). Focus = `CameraRig.HomeFocus`.
+
+```
+yaw(u)   = y₀ + 12 · sin(2πu)                 [deg]
+pitch(u) = clamp(p₀ + 3 · sin(4πu), 5, 90)    [deg]
+dist(u)  = clamp(d₀ · (1 + 0.06 · cos(2πu)), 200, 120000)   [m]
+cursor(u)= 0.5 − 0.4 · cos(2πu)               ∈ [0.1, 0.9]
+```
+Derivation of the loop seam: each term is a sinusoid in u with an integer frequency (1 or 2 cycles per 10 s). Its value **and** first derivative at u = 1 therefore equal those at u = 0. The step from frame 299 to 0 is the same size as any other step, so motion has no seam. The amplitudes are small on purpose, because the summit has to stay inside the viewport between the panels: ±12° yaw sway, ±3° pitch, ±6 % distance. The cursor sweeps the profile from 10 % to 90 % and back, starting at the western end.
+
+Constants: `YawSwing = 12f`, `PitchSwing = 3f`, `DistSwing = 0.06f`, `CursorMid = 0.5f`, `CursorSwing = 0.4f`.
+Signature: `public static void Pose(float u, float yaw0, float pitch0, float dist0, out float yaw, out float pitch, out float dist)`, `public static float Cursor(float u)`. Clamp with `CameraMath.ClampPitch/ClampDistance`.
+
+### 11.4 Unity recorder — `ReelDriver` (Runtime/App, MonoBehaviour)
+`CaptureTool` changes:
+- Add `const string KeyKind = "TF_CAPTURE_KIND"`.
+- `ReelFromCommandLine()` does the same as `CaptureFromCommandLine`, with these differences: `outDir = Path.GetFullPath("Logs/reel/game")`; delete every `*.png` already in it; `SessionState.SetString(KeyKind, "reel")`.
+- `OnPlayMode` adds `ReelDriver` (instead of `CaptureDriver`) when the kind is `"reel"`.
+- The timeout is 900 s for the reel and stays 400 s for capture.
+- `Finish` also erases `KeyKind`.
+- `ReelDriver` reports through the existing `CaptureDriver.Finished` / `CaptureDriver.ExitCode` statics, so the watchdog code doesn't change.
+
+`ReelDriver.Start()` coroutine, in order:
+1. `CaptureDriver.Finished = false; CaptureDriver.ExitCode = 1`. Wait for `app.IsReady` (≤ 150 s, same loop and heartbeat log as CaptureDriver). On failure, `Done(1)`.
+2. Showcase state, identical to CaptureDriver:
+   - `PointerHoverEnabled = false`; `CameraRig.InputEnabled = false`.
+   - Select the Summit; add ProfileA and ProfileB as profile points.
+   - `EffectsFrozen = true`; `ScanPhase = PulsePhase = 1f`.
+   - Give the selected and major contour jobs up to 30 s to finish. Fail the Reel if either is still pending. On success, wait 30 additional frames.
+3. Run `rig.ResetView(); rig.SnapToTarget();` and read y₀, p₀, d₀. Then `pA = Frame.ToLocal(ProfileA)`, `pB = Frame.ToLocal(ProfileB)` (double3).
+4. Set up the RTs exactly as CaptureDriver does for 1920×1080:
+   - cam RT `R8G8B8A8_SRGB`, depth 24, MSAA 4; UI RT the same, without MSAA.
+   - Panel `targetTexture`, `clearColor = true`, clear = transparent.
+   - Restore everything in `finally`.
+5. Pre-warm: for each mode in `Modes`, `SetMode`, then 8 frames.
+6. For f = 0..299:
+   - If `Segment(f)` changed: `st.SetMode(Modes[s])`, then **settle**: yield until both ≥ 8 frames **and** ≥ 0.25 s realtime have passed (USS transitions are 180 ms).
+   - `u = U(f)`; `Pose(u, y₀, p₀, d₀, out …)`; `rig.SetTargetPose(rig.HomeFocus, yaw, pitch, dist); rig.SnapToTarget();`
+   - `c = Cursor(u)`; `st.SetProfileCursor(c)`; `p = lerp(pA, pB, c)`; `st.SetHover(true, app.Picker.Probe(p.x, p.z))`.
+   - `yield return null` twice (the UI panel repaints); `rig.SnapToTarget()` again; `cam.Render()`.
+   - Write `Path.Combine(OutDir, $"game_{f:D4}.png")` from `CaptureDriver.Composite(camRt, uiRt).EncodeToPNG()`. `Destroy` the returned Texture2D (avoids 300 leaked 8 MB textures). `written++`.
+   - Log every 30 frames: `TERRAFORGE reel: frame f/300`.
+7. Report success after writing all 300 frames. Report failure through the same completion state if the recorder stops early or throws. Frame errors include the frame number and output path.
+
+The pose is snapped every frame, so the rig's damping and the frame timing never affect the image. The output is deterministic apart from GPU MSAA resolve.
+
+### 11.5 Panel renderer — `Tools/reel_panel.py`
+CLI: `python3 Tools/reel_panel.py --out Logs/reel/panel [--frames 300]`. Pillow only (already installed). For every f, with s = f // 75 and k = f % 75:
+
+1. Draw all the static layout from §11.2, plus the segment's label, subline, file ref and language tag.
+2. Progress bar: cells < s are done, cell s is active, cells > s are future.
+3. Typewriter. Join the snippet lines with `\n`, giving N chars. `n = N if k ≥ 24 else round(N · k / 24)`. Draw the first n chars and leave the rest blank, wrapping on `\n` only.
+4. Key-line highlight. `a = clamp((k − 27) / 6, 0, 1)`.
+   - When a > 0: behind each key line, draw a rect from x 72 to 1008, y from line top − 6 to line top + 30, filled `#E2F52B` at alpha `0.14 · a`, alpha-composited.
+   - Key-line text uses `#E2F52B` once a ≥ 0.5.
+5. Cursor. A filled block 13×28 px `#E8E8DF` at the position after the last drawn char (line top + 2).
+   - Visible every frame while k < 24.
+   - After that, visible only when `(k // 8) % 2 == 0`.
+6. Syntax colours, per line, applied in priority order:
+   - Comment (from `//` in C#, or `#` in PY, to end of line): `#6E716F`.
+   - Keywords `double float float2 bool int if new continue return np math`, as whole words: `#E8E8DF`.
+   - Numbers matching `\b\d+(\.\d+)?\b`: `#E8E8DF`.
+   - Everything else: `#A9ABA4`.
+   - Key lines (a ≥ 0.5): non-comment tokens use `#E2F52B`.
+   - Draw token by token; x advances by `font.getlength(text)`.
+7. Save RGB PNG `panel_{f:04d}.png`.
+
+The script also prints `PASS panel n=300` at the end, and exits 1 if a snippet breaks the length rule or a font file is missing.
+
+Cover mode: `python3 Tools/reel_panel.py --cover IN.png OUT.png`.
+1. Open IN, a 1080×1920 frame extracted from the mp4.
+2. Fill the rect x 60–1020, y 1060–1584 with `#111214`.
+3. Draw the hook in Barlow 150 px `#E2F52B`: "REAL TERRAIN" with its top at y 1150, then "MATH" with its top at y 1310, both at x 60.
+4. Draw a 4 px `#E2F52B` bar at x 60–260, y 1490–1494.
+5. Save OUT as RGB, then print `PASS cover`.
+
+The header, the series pill and the clip stay as they are in the frame.
+
+### 11.6 Pipeline — `Tools/reel.sh`
+`set -uo pipefail`. Resolve `UNITY` and check that the Editor isn't open, **copied** from capture.sh. Then:
+1. `rm -rf Logs/reel && mkdir -p Logs/reel/game Logs/reel/panel Docs/reel`.
+2. `"$UNITY" -batchmode -projectPath "$ROOT" -executeMethod Terraforge.Editor.CaptureTool.ReelFromCommandLine -logFile Logs/reel.log`. If it fails: `FAIL reel (Unity exit N, see Logs/reel.log)`, then exit 1.
+3. Assert `ls Logs/reel/game/game_*.png | wc -l` == 300. Run `python3 Tools/reel_panel.py --out Logs/reel/panel`, then assert 300 panels.
+4. Encode:
+   ```
+   ffmpeg -y -loglevel error -framerate 30 -i Logs/reel/panel/panel_%04d.png -framerate 30 -i Logs/reel/game/game_%04d.png \
+     -filter_complex "[1:v]scale=1080:608:flags=lanczos[g];[0:v][g]overlay=0:280,format=yuv420p[v]" -map "[v]" \
+     -c:v libx264 -preset slow -crf 18 -r 30 -movflags +faststart Docs/reel/terraforge_reel.mp4
+   ```
+5. Verify with `ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,width,height,r_frame_rate,nb_read_frames,pix_fmt -of default=nw=1`. Grep for each of `codec_name=h264`, `width=1080`, `height=1920`, `r_frame_rate=30/1`, `nb_read_frames=300`, `pix_fmt=yuv420p`; print PASS or FAIL for each.
+6. Cover and sheet:
+   - Cover: `ffmpeg -y -loglevel error -i Docs/reel/terraforge_reel.mp4 -vf "select=eq(n\,120)" -frames:v 1 Logs/reel/cover_raw.png`, then `python3 Tools/reel_panel.py --cover Logs/reel/cover_raw.png Docs/reel/terraforge_reel_cover.png`.
+   - Sheet: `-vf "select='eq(n,0)+eq(n,37)+eq(n,74)+eq(n,75)+eq(n,150)+eq(n,225)+eq(n,299)',scale=360:640,tile=7x1" -frames:v 1 -fps_mode vfr Docs/reel/check_sheet.png`.
+7. If all checks passed, print `PASS reel`; otherwise exit 1.
+
+### 11.7 Tests (EditMode, `ReelTests.cs`)
+- **R1** `Segment`/`LocalFrame`/`U`:
+  - Segment: 0 → 0, 74 → 0, 75 → 1, 149 → 1, 150 → 2, 225 → 3, 299 → 3, 300 → 0, −1 → 3.
+  - LocalFrame: 74 → 74, 75 → 0.
+  - `U(300) == 0`.
+  - `Modes` order is exactly Elevation, Slope, Aspect, Contours.
+- **R2** Loop continuity, with y₀ = 40, p₀ = 35, d₀ = 30000. Compare **magnitudes**: the seam step |P(U(0)) − P(U(299))| must equal the regular step |P(U(1)) − P(U(0))| within 2 % relative **or** 0.01 absolute, for yaw, pitch and dist.
+  - Magnitudes, not signed values: dist peaks at u = 0 (cos), so its two steps are equal in size and opposite in sign (≈ ±0.395 m).
+  - 0.01 absolute covers float precision at about 31 800 m (1 ulp ≈ 0.002).
+- **R3** Ranges over all 300 frames, same home pose, each bound with 1e-3 slack:
+  - |yaw − y₀| ≤ 12 + 1e-3; pitch ∈ [32 − 1e-3, 38 + 1e-3]; dist ∈ [28200 − 1e-3, 31800 + 1e-3].
+  - Cursor ∈ [0.1, 0.9], with `Cursor(0) == 0.1` within 1e-6 and `Cursor(0.5) == 0.9` within 1e-6.
+
+### 11.8 Out of scope (Phase 5)
+Audio and music, captions burned into the video (IG handles captions), Unity Recorder package (not on the §1 allow-list), rendering the code panel in Unity, presentation-mode footage, changes to the app's look or behaviour, a 1080×1350 carousel version.
 
 ---
 
