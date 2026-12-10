@@ -1,6 +1,6 @@
 # TERRAFORGE
 
-English | [日本語（学生向けガイド）](README.ja.md)
+English | [日本語（学習向けガイド）](README.ja.md)
 
 **GEOSPATIAL RESOURCE INTELLIGENCE SYSTEM** · SURVEY. ANALYZE. EXTRACT.
 
