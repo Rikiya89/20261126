@@ -1,5 +1,7 @@
 # TERRAFORGE
 
+English | [日本語（学生向けガイド）](README.ja.md)
+
 **GEOSPATIAL RESOURCE INTELLIGENCE SYSTEM** · SURVEY. ANALYZE. EXTRACT.
 
 An interactive 3D terrain-intelligence application in Unity 6 (URP), built on real GSI elevation data for Mt. Fuji and Lake Yamanaka.
